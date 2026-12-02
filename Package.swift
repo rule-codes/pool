@@ -75,7 +75,6 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
-        .package(url: "https://github.com/rule-codes/async-waiter", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/async",
             branch: "main"
@@ -287,7 +286,7 @@ let package = Package(
                 ),
                 .product(
                     name: "Async Waiter",
-                    package: "async-waiter",
+                    package: "async",
                     condition: .when(traits: ["Concurrency"])
                 ),
                 .product(

@@ -53,23 +53,12 @@ let package = Package(
             branch: "main"
         ),
         .package(
-            url: "https://github.com/rule-codes/buffer-linear",
-            branch: "main"
-        ),
-        .package(
-            url: "https://github.com/rule-codes/ownership-shared",
-            branch: "main"
-        ),
-        .package(
             url: "https://github.com/rule-codes/storage",
             branch: "main",
             traits: [.trait(name: "Generational", condition: .when(traits: ["Concurrency"])), .trait(name: "Memory", condition: .when(traits: ["Concurrency"]))]
         ),
         .package(url: "https://github.com/rule-codes/memory", branch: "main"),
-        .package(
-            url: "https://github.com/rule-codes/buffer",
-            branch: "main"
-        ),
+        .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear", "Ring", "Shared"]),
         .package(
             url: "https://github.com/rule-codes/space",
             branch: "main"
@@ -95,7 +84,6 @@ let package = Package(
             branch: "main"
         ),
         .package(url: "https://github.com/rule-codes/collection", branch: "main", traits: ["TaggedCollection"]),
-        .package(url: "https://github.com/rule-codes/buffer-ring", branch: "main"),
         .package(url: "https://github.com/rule-codes/store", branch: "main"),
     ],
     targets: [
@@ -115,78 +103,29 @@ let package = Package(
             name: "Pool Bounded",
             dependencies: [
                 .target(name: "Pool"),
-                .product(name: "Buffer Linear Bounded Primitive", package: "buffer-linear"),
-                .product(name: "Buffer Linear Primitive", package: "buffer-linear"),
-                .product(name: "Ownership Shared Primitive", package: "ownership-shared"),
+                .product(name: "Buffer Linear", package: "buffer"),
+                .product(name: "Buffer Shared", package: "buffer"),
                 .product(name: "Memory", package: "memory"),
-                .product(
-                    name: "Memory Allocator",
-                    package: "memory"
-                ),
+                .product(name: "Memory Allocator", package: "memory"),
                 .product(name: "Buffer", package: "buffer"),
-                .product(
-                    name: "Stack",
-                    package: "stack"
-                ),
-                .product(
-                    name: "Array Primitive",
-                    package: "array"
-                ),
-                .product(
-                    name: "Array",
-                    package: "array"
-                ),
-                .product(
-                    name: "Fixed",
-                    package: "fixed"
-                ),
-                .product(
-                    name: "Index",
-                    package: "index"
-                ),
+                .product(name: "Stack", package: "stack"),
+                .product(name: "Array Primitive", package: "array"),
+                .product(name: "Array", package: "array"),
+                .product(name: "Fixed", package: "fixed"),
+                .product(name: "Index", package: "index"),
                 .product(name: "Ordinal", package: "ordinal"),
-                .product(
-                    name: "Iterator",
-                    package: "iterator"
-                ),
-                .product(
-                    name: "Async",
-                    package: "async"
-                ),
-                .product(
-                    name: "Async Waiter",
-                    package: "async"
-                ),
-                .product(
-                    name: "Async Mutex",
-                    package: "async"
-                ),
-                .product(
-                    name: "Queue Primitive",
-                    package: "queue"
-                ),
-                .product(
-                    name: "Queue",
-                    package: "queue"
-                ),
-                .product(
-                    name: "Async Promise",
-                    package: "async"
-                ),
-                .product(
-                    name: "Space",
-                    package: "space"
-                ),
-                .product(
-                    name: "Ownership",
-                    package: "ownership"
-                ),
-                .product(
-                    name: "Either",
-                    package: "either"
-                ),
+                .product(name: "Iterator", package: "iterator"),
+                .product(name: "Async", package: "async"),
+                .product(name: "Async Waiter", package: "async"),
+                .product(name: "Async Mutex", package: "async"),
+                .product(name: "Queue Primitive", package: "queue"),
+                .product(name: "Queue", package: "queue"),
+                .product(name: "Async Promise", package: "async"),
+                .product(name: "Space", package: "space"),
+                .product(name: "Ownership", package: "ownership"),
+                .product(name: "Either", package: "either"),
                 .product(name: "Collection", package: "collection"),
-                .product(name: "Buffer Ring Primitive", package: "buffer-ring"),
+                .product(name: "Buffer Ring", package: "buffer"),
                 .product(name: "Memory Allocator Pool", package: "memory"),
                 .product(name: "Memory Pool", package: "memory"),
                 .product(name: "Storage", package: "storage"),

@@ -4,15 +4,14 @@
     public import Async
     internal import Async_Promise
     public import Async_Waiter
-    public import Buffer_Linear_Bounded_Primitive
-    import Buffer_Linear_Primitive
+    public import Buffer_Linear
     import Buffer
-    internal import Buffer_Ring_Primitive
+    internal import Buffer_Ring
     internal import Memory_Allocator_Pool
     internal import Memory_Pool
     internal import Memory_Allocator
     internal import Memory
-    internal import Ownership_Shared_Primitive
+    internal import Buffer_Shared
     public import Storage
     import Store
     internal import Space

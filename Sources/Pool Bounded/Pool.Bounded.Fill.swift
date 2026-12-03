@@ -11,14 +11,13 @@
 
     internal import Synchronization
     internal import Buffer
-    internal import Buffer_Linear_Primitive
-    internal import Buffer_Linear_Bounded_Primitive
-    internal import Buffer_Ring_Primitive
+    internal import Buffer_Linear
+    internal import Buffer_Ring
     internal import Memory_Allocator_Pool
     internal import Memory_Pool
     internal import Memory_Allocator
     internal import Memory
-    internal import Ownership_Shared_Primitive
+    internal import Buffer_Shared
     internal import Storage
     internal import Store
     internal import Fixed

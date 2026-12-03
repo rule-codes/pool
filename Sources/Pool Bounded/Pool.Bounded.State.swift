@@ -20,9 +20,7 @@
     internal import Index
     internal import Ordinal
     internal import Iterator
-    @_spi(Internal) internal import Pool_ID
-    @_spi(Internal) internal import Pool_Metrics
-    @_spi(Internal) internal import Pool_Scope
+    @_spi(Internal) internal import Pool
     public import Queue_Primitive
     internal import Queue
     public import Stack
@@ -60,22 +58,12 @@
             var disposing: Int
 
             @usableFromInline
-            init(capacity: Int) {
-
-                precondition(
-                    capacity >= 0,
-                    "Pool.Bounded.State requires a non-negative capacity, got \(capacity)"
-                )
-
-                let slotCapacity = Index<Slot.Index>.Count(
-                    _unchecked: Cardinal(UInt(capacity))
-                )
-                self.available = Stack<Slot.Index>.Bounded(capacity: slotCapacity)
+            init(capacity: Cardinal) {
+                self.available = Stack<Slot.Index>.Bounded(capacity: Index<Slot.Index>.Count(_unchecked: capacity))
                 self.waiters = Async.Waiter.Queue.Unbounded()
                 let slots: Fixed<Slot>
-                do {
-                    let slotCount = try Slot.Index.Count(capacity)
-                    slots = try Fixed<Slot>(count: slotCount, initializingWith: { Slot(index: $0) })
+                do throws(Fixed<Slot>.Error) {
+                    slots = try Fixed<Slot>(count: Slot.Index.Count(_unchecked: capacity), initializingWith: { Slot(index: $0) })
                 } catch {
                     preconditionFailure(
                         "Pool.Bounded slot storage could not be sized for capacity \(capacity): \(error)"
@@ -216,8 +204,7 @@
 
         @inlinable
         mutating func pushAvailable(_ index: Pool.Bounded<Resource>.Slot.Index) {
-            do {
-
+            do throws(Stack<Pool.Bounded<Resource>.Slot.Index>.Bounded.Error) {
                 try available.push(index)
             } catch {
                 preconditionFailure(
@@ -236,9 +223,11 @@
 
         @usableFromInline
         func findEmptySlot() -> Pool.Bounded<Resource>.Slot.Index? {
-            for position in 0..<Int(bitPattern: slots.count) {
-                let slot = slots[Index::Index<Pool.Bounded<Resource>.Slot>(Ordinal(UInt(position)))]
+            var position = slots.startIndex
+            while position < slots.endIndex {
+                let slot = slots[position]
                 if case .empty = slot.state { return slot.index }
+                position = slots.index(after: position)
             }
             return nil
         }
@@ -264,7 +253,8 @@
         @usableFromInline
         mutating func dequeueEligibleWaiter(
 
-            skipped: inout Array<Async.Waiter.Resumption>
+            // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
+            skipped: inout Array_Primitive::Array<Async.Waiter.Resumption>
         ) -> Pool.Bounded<Resource>.Waiter.Entry? {
 
             var flagged = Async.Waiter.Queue.Drain<Pool.Bounded<Resource>.Waiter.Flagged>()
@@ -279,7 +269,7 @@
 
                 let outcome: Pool.Bounded<Resource>.Outcome = Pool.Lifecycle.Precedence.apply(
                     lifecycle: currentLifecycle,
-                    cancelled: true,
+                    waiter: .cancelled,
                     outcome: .failure(.cancelled)
                 )
 
@@ -293,9 +283,10 @@
 
         @usableFromInline
 
-        mutating func reapFlaggedWaiters() -> Array<Async.Waiter.Resumption> {
+        // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
+        mutating func reapFlaggedWaiters() -> Array_Primitive::Array<Async.Waiter.Resumption> {
 
-            var pending = Array<Async.Waiter.Resumption>(initialCapacity: 0)
+            var pending = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
             let currentLifecycle = lifecycle
 
@@ -310,7 +301,7 @@
 
                 let outcome: Pool.Bounded<Resource>.Outcome = Pool.Lifecycle.Precedence.apply(
                     lifecycle: currentLifecycle,
-                    cancelled: true,
+                    waiter: .cancelled,
                     outcome: .failure(.cancelled)
                 )
 
@@ -326,9 +317,10 @@
 
         mutating func fail(
             waitersWith error: Pool.Lifecycle.Error
-        ) -> Array<Async.Waiter.Resumption> {
+                // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
+        ) -> Array_Primitive::Array<Async.Waiter.Resumption> {
 
-            var pending = Array<Async.Waiter.Resumption>(initialCapacity: 0)
+            var pending = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
             while let waiter = dequeueEligibleWaiter(skipped: &pending) {
                 pending.append(waiter.resumption(with: .failure(error)))

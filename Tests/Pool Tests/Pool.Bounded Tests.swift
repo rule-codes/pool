@@ -1,13 +1,11 @@
 #if Concurrency
     import Async
     import Either
-    import Pool
-    import Pool_Test_Support
     import Synchronization
     import Testing
 
     @testable import Pool_Bounded
-    @_spi(Internal) @testable import Pool_Error
+    @_spi(Internal) @testable import Pool
 
     @Suite(.serialized)
     struct `Pool.Bounded Tests` {

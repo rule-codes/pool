@@ -14,46 +14,6 @@ let package = Package(
     products: [
 
         .library(
-            name: "Pool Primitive",
-            targets: ["Pool Primitive"]
-        ),
-
-        .library(
-            name: "Pool Scope",
-            targets: ["Pool Scope"]
-        ),
-        .library(
-            name: "Pool ID",
-            targets: ["Pool ID"]
-        ),
-        .library(
-            name: "Pool Error",
-            targets: ["Pool Error"]
-        ),
-        .library(
-            name: "Pool Capacity",
-            targets: ["Pool Capacity"]
-        ),
-
-        .library(
-            name: "Pool Lifecycle",
-            targets: ["Pool Lifecycle"]
-        ),
-        .library(
-            name: "Pool Metrics",
-            targets: ["Pool Metrics"]
-        ),
-
-        .library(
-            name: "Pool Acquire",
-            targets: ["Pool Acquire"]
-        ),
-        .library(
-            name: "Pool Release",
-            targets: ["Pool Release"]
-        ),
-
-        .library(
             name: "Pool Bounded",
             targets: ["Pool Bounded"]
         ),
@@ -61,10 +21,6 @@ let package = Package(
         .library(
             name: "Pool",
             targets: ["Pool"]
-        ),
-        .library(
-            name: "Pool Test Support",
-            targets: ["Pool Test Support"]
         ),
     ],
     traits: [
@@ -75,6 +31,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/async",
             branch: "main"
@@ -151,218 +108,104 @@ let package = Package(
     targets: [
 
         .target(
-            name: "Pool Primitive",
-            dependencies: []
-        ),
-
-        .target(
-            name: "Pool Scope",
+            name: "Pool",
             dependencies: [
-                .target(name: "Pool Primitive"),
-                .product(name: "Space", package: "space"),
                 .product(name: "Async", package: "async"),
-            ]
-        ),
-        .target(
-            name: "Pool ID",
-            dependencies: [
-                .target(name: "Pool Primitive"),
-                .target(name: "Pool Scope"),
-                .product(name: "Space", package: "space"),
-            ]
-        ),
-        .target(
-            name: "Pool Error",
-            dependencies: [
-                .target(name: "Pool Primitive"),
-                .target(name: "Pool Scope"),
-                .target(name: "Pool ID"),
-            ]
-        ),
-        .target(
-            name: "Pool Capacity",
-            dependencies: [
-                .target(name: "Pool Primitive"),
-                .target(name: "Pool Error"),
-            ]
-        ),
-
-        .target(
-            name: "Pool Lifecycle",
-            dependencies: [
-                .target(name: "Pool Primitive"),
-                .product(name: "Async", package: "async"),
-            ]
-        ),
-        .target(
-            name: "Pool Metrics",
-            dependencies: [
-                .target(name: "Pool Primitive")
-            ]
-        ),
-
-        .target(
-            name: "Pool Acquire",
-            dependencies: [
-                .target(name: "Pool Primitive"),
-                .target(name: "Pool Scope"),
-                .target(name: "Pool Error"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Effect", package: "effect"),
                 .product(name: "Ownership", package: "ownership"),
-            ]
-        ),
-        .target(
-            name: "Pool Release",
-            dependencies: [
-                .target(name: "Pool Primitive"),
-                .target(name: "Pool Scope"),
-                .target(name: "Pool ID"),
-                .product(name: "Effect", package: "effect"),
-                .product(name: "Ownership", package: "ownership"),
+                .product(name: "Space", package: "space"),
             ]
         ),
 
         .target(
             name: "Pool Bounded",
             dependencies: [
-                .target(name: "Pool Primitive", condition: .when(traits: ["Concurrency"])),
-                .target(name: "Pool Scope", condition: .when(traits: ["Concurrency"])),
-                .target(name: "Pool ID", condition: .when(traits: ["Concurrency"])),
-                .target(name: "Pool Error", condition: .when(traits: ["Concurrency"])),
-                .target(
-                    name: "Pool Capacity",
-                    condition: .when(traits: ["Concurrency"])
-                ),
-                .target(
-                    name: "Pool Lifecycle",
-                    condition: .when(traits: ["Concurrency"])
-                ),
-                .target(name: "Pool Metrics", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Buffer Linear Bounded Primitive", package: "buffer-linear", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Buffer Linear Primitive", package: "buffer-linear", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Ownership Shared Primitive", package: "ownership-shared", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Memory", package: "memory", condition: .when(traits: ["Concurrency"])),
+                .target(name: "Pool"),
+                .product(name: "Buffer Linear Bounded Primitive", package: "buffer-linear"),
+                .product(name: "Buffer Linear Primitive", package: "buffer-linear"),
+                .product(name: "Ownership Shared Primitive", package: "ownership-shared"),
+                .product(name: "Memory", package: "memory"),
                 .product(
                     name: "Memory Allocator",
-                    package: "memory-allocation",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "memory-allocation"
                 ),
-                .product(name: "Buffer", package: "buffer", condition: .when(traits: ["Concurrency"])),
+                .product(name: "Buffer", package: "buffer"),
                 .product(
                     name: "Stack",
-                    package: "stack",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "stack"
                 ),
                 .product(
                     name: "Array Primitive",
-                    package: "array",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "array"
                 ),
                 .product(
                     name: "Array",
-                    package: "array",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "array"
                 ),
                 .product(
                     name: "Fixed",
-                    package: "fixed",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "fixed"
                 ),
                 .product(
                     name: "Index",
-                    package: "index",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "index"
                 ),
-                .product(name: "Ordinal", package: "ordinal", condition: .when(traits: ["Concurrency"])),
+                .product(name: "Ordinal", package: "ordinal"),
                 .product(
                     name: "Iterator",
-                    package: "iterator",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "iterator"
                 ),
                 .product(
                     name: "Async",
-                    package: "async",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "async"
                 ),
                 .product(
                     name: "Async Waiter",
-                    package: "async",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "async"
                 ),
                 .product(
                     name: "Async Mutex",
-                    package: "async",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "async"
                 ),
                 .product(
                     name: "Queue Primitive",
-                    package: "queue",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "queue"
                 ),
                 .product(
                     name: "Queue",
-                    package: "queue",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "queue"
                 ),
                 .product(
                     name: "Async Promise",
-                    package: "async",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "async"
                 ),
                 .product(
                     name: "Space",
-                    package: "space",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "space"
                 ),
                 .product(
                     name: "Ownership",
-                    package: "ownership",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "ownership"
                 ),
                 .product(
                     name: "Either",
-                    package: "either",
-                    condition: .when(traits: ["Concurrency"])
+                    package: "either"
                 ),
                 .product(name: "Collection", package: "collection"),
-                .product(name: "Buffer Ring Primitive", package: "buffer-ring", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Memory Allocator Pool", package: "memory-allocation", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Memory Pool", package: "memory-allocation", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Storage", package: "storage", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Store", package: "store", condition: .when(traits: ["Concurrency"])),
+                .product(name: "Buffer Ring Primitive", package: "buffer-ring"),
+                .product(name: "Memory Allocator Pool", package: "memory-allocation"),
+                .product(name: "Memory Pool", package: "memory-allocation"),
+                .product(name: "Storage", package: "storage"),
+                .product(name: "Store", package: "store"),
             ]
-        ),
-
-        .target(
-            name: "Pool",
-            dependencies: [
-                .target(name: "Pool Primitive"),
-                .target(name: "Pool Scope"),
-                .target(name: "Pool ID"),
-                .target(name: "Pool Error"),
-                .target(name: "Pool Capacity"),
-                .target(name: "Pool Lifecycle"),
-                .target(name: "Pool Metrics"),
-                .target(name: "Pool Acquire"),
-                .target(name: "Pool Release"),
-                .target(name: "Pool Bounded", condition: .when(traits: ["Concurrency"])),
-            ]
-        ),
-
-        .target(
-            name: "Pool Test Support",
-            dependencies: [
-                .target(name: "Pool"),
-                .product(name: "Index Test Support", package: "index"),
-            ],
-            path: "Tests/Support"
         ),
 
         .testTarget(
             name: "Pool Tests",
             dependencies: [
                 .target(name: "Pool"),
-                .target(name: "Pool Test Support"),
+                .target(name: "Pool Bounded"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Fixed", package: "fixed"),

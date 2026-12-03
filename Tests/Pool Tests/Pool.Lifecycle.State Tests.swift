@@ -1,5 +1,4 @@
 import Pool
-import Pool_Test_Support
 import Testing
 
 enum `Pool.Lifecycle.State Tests` {}

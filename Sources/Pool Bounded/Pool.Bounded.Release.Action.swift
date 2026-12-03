@@ -22,12 +22,12 @@
 
             case handOff(
                 Async.Waiter.Resumption,
-                skipped: Array<Async.Waiter.Resumption>
+                skipped: Array_Primitive::Array<Async.Waiter.Resumption>
             )
 
-            case returnToPool(skipped: Array<Async.Waiter.Resumption>)
+            case returnToPool(skipped: Array_Primitive::Array<Async.Waiter.Resumption>)
 
-            case dispose(skipped: Array<Async.Waiter.Resumption>)
+            case dispose(skipped: Array_Primitive::Array<Async.Waiter.Resumption>)
         }
     }
 #endif

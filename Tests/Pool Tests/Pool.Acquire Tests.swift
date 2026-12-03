@@ -1,9 +1,7 @@
 import Ownership
-import Pool
-import Pool_Test_Support
 import Testing
 
-@_spi(Internal) @testable import Pool_Scope
+@_spi(Internal) @testable import Pool
 
 private struct TestResource: Sendable {
     let id: Int

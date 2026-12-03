@@ -6,7 +6,7 @@
     import Testing
 
     @testable import Pool_Bounded
-    @_spi(Internal) @testable import Pool_Error
+    @_spi(Internal) @testable import Pool
 
     private typealias TestPool = Pool.Bounded<Int>
 

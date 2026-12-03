@@ -4,8 +4,7 @@
     public import Async_Mutex
     public import Async_Promise
     internal import Ownership
-    @_spi(Internal) internal import Pool_Capacity
-    @_spi(Internal) internal import Pool_Scope
+    @_spi(Internal) internal import Pool
     internal import Collection
 
     internal import Synchronization
@@ -59,10 +58,10 @@
                 self.policy = .eager(destroy)
                 self._check = check
 
-                do {
+                do throws(Fixed<Entry>.Error) {
                     self.entries = Tagged<Slot, Fixed<Entry>>(
                         try Fixed<Entry>(
-                            count: Index<Entry>.Count(capacity.value),
+                            count: Index<Entry>.Count(_unchecked: capacity.value),
                             initializingWith: { _ in Entry() }
                         )
                     )
@@ -89,10 +88,10 @@
                 self.policy = .lazy(Creation(create: create, destroy: destroy))
                 self._check = check
 
-                do {
+                do throws(Fixed<Entry>.Error) {
                     self.entries = Tagged<Slot, Fixed<Entry>>(
                         try Fixed<Entry>(
-                            count: Index<Entry>.Count(capacity.value),
+                            count: Index<Entry>.Count(_unchecked: capacity.value),
                             initializingWith: { _ in Entry() }
                         )
                     )
@@ -153,14 +152,6 @@
 #endif
 
 #if Concurrency
-
-    internal import Array_Primitive
-    internal import Array
-    internal import Fixed
-    internal import Ownership
-    internal import Collection
-
-    internal import Synchronization
 
     extension Pool.Bounded where Resource: ~Copyable {
 
@@ -324,7 +315,7 @@
                     return .dispose
                 }
 
-                var skipped = Array<Async.Waiter.Resumption>(initialCapacity: 0)
+                var skipped = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
                 guard let waiter = state.dequeueEligibleWaiter(skipped: &skipped) else {
                     state.transition(slot: slotIndex, to: .available(id))
                     state.pushAvailable(slotIndex)
@@ -440,24 +431,6 @@
 #endif
 
 #if Concurrency
-    internal import Array_Primitive
-    internal import Array
-    internal import Ownership
-    internal import Collection
-
-    internal import Synchronization
-    internal import Buffer
-    internal import Buffer_Linear_Primitive
-    internal import Buffer_Linear_Bounded_Primitive
-    internal import Buffer_Ring_Primitive
-    internal import Memory_Allocator_Pool
-    internal import Memory_Pool
-    internal import Memory_Allocator
-    internal import Memory
-    internal import Ownership_Shared_Primitive
-    internal import Storage
-    internal import Store
-    internal import Fixed
 
     extension Pool.Bounded where Resource: ~Copyable {
 
@@ -513,7 +486,7 @@
 
                 state.metrics.releases += 1
 
-                var skipped = Array<Async.Waiter.Resumption>(initialCapacity: 0)
+                var skipped = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
                 if let waiter = state.dequeueEligibleWaiter(skipped: &skipped) {
 
@@ -597,7 +570,8 @@
         @usableFromInline
         func pumpWaiters() {
 
-            var pending: Array<Async.Waiter.Resumption> = _state.withLock { state in
+            // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
+            var pending: Array_Primitive::Array<Async.Waiter.Resumption> = _state.withLock { state in
                 state.reapFlaggedWaiters()
             }
 

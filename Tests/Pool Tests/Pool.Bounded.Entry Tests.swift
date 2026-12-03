@@ -1,6 +1,4 @@
 #if Concurrency
-    import Pool
-    import Pool_Test_Support
     import Testing
 
     @testable import Pool_Bounded

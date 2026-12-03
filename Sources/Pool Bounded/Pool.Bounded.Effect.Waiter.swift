@@ -22,7 +22,7 @@
 
             case resume(Async.Waiter.Resumption)
 
-            case batch(Array<Async.Waiter.Resumption>)
+            case batch(Array_Primitive::Array<Async.Waiter.Resumption>)
         }
     }
 #endif

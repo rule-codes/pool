@@ -1,11 +1,8 @@
 #if Concurrency
-    import Pool
-    import Pool_Test_Support
     import Testing
 
     @testable import Pool_Bounded
-    @_spi(Internal) @testable import Pool_ID
-    @_spi(Internal) @testable import Pool_Scope
+    @_spi(Internal) @testable import Pool
 
     @Suite
     struct `Pool.Bounded.Slot.State Tests` {

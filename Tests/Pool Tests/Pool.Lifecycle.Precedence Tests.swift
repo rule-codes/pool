@@ -1,5 +1,4 @@
 import Pool
-import Pool_Test_Support
 import Testing
 
 enum `Pool.Lifecycle.Precedence Tests` {}
@@ -17,7 +16,7 @@ extension `Pool.Lifecycle.Precedence Tests`.Test.Unit {
     func `success passes through when no flags set`() {
         let result = Pool.Lifecycle.Precedence.apply(
             lifecycle: .open,
-            cancelled: false,
+            waiter: .waiting,
             outcome: Result<Int, Pool.Lifecycle.Error>.success(42)
         )
 
@@ -28,7 +27,7 @@ extension `Pool.Lifecycle.Precedence Tests`.Test.Unit {
     func `shutdown dominates success`() {
         let result = Pool.Lifecycle.Precedence.apply(
             lifecycle: .closing,
-            cancelled: false,
+            waiter: .waiting,
             outcome: Result<Int, Pool.Lifecycle.Error>.success(42)
         )
 
@@ -39,7 +38,7 @@ extension `Pool.Lifecycle.Precedence Tests`.Test.Unit {
     func `shutdown dominates cancellation`() {
         let result = Pool.Lifecycle.Precedence.apply(
             lifecycle: .closing,
-            cancelled: true,
+            waiter: .cancelled,
             outcome: Result<Int, Pool.Lifecycle.Error>.success(42)
         )
 
@@ -50,7 +49,7 @@ extension `Pool.Lifecycle.Precedence Tests`.Test.Unit {
     func `cancellation dominates success`() {
         let result = Pool.Lifecycle.Precedence.apply(
             lifecycle: .open,
-            cancelled: true,
+            waiter: .cancelled,
             outcome: Result<Int, Pool.Lifecycle.Error>.success(42)
         )
 
@@ -61,7 +60,7 @@ extension `Pool.Lifecycle.Precedence Tests`.Test.Unit {
     func `failure passes through when no flags set`() {
         let result = Pool.Lifecycle.Precedence.apply(
             lifecycle: .open,
-            cancelled: false,
+            waiter: .waiting,
             outcome: Result<Int, Pool.Lifecycle.Error>.failure(.creationFailed)
         )
 
@@ -74,7 +73,7 @@ extension `Pool.Lifecycle.Precedence Tests`.Test.`Edge Case` {
     func `all flags set returns shutdown`() {
         let result = Pool.Lifecycle.Precedence.apply(
             lifecycle: .closing,
-            cancelled: true,
+            waiter: .cancelled,
             outcome: Result<Int, Pool.Lifecycle.Error>.success(42)
         )
 

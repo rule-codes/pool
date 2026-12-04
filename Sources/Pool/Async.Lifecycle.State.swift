@@ -1,6 +1,6 @@
 public import Async
 
-extension Pool.Lifecycle.State {
+extension Async.Lifecycle.State {
 
     @inlinable
     public var isAccepting: Bool {

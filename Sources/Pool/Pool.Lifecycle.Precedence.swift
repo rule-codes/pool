@@ -1,4 +1,5 @@
-public import Async
+public import Async_Lifecycle
+public import Async_Precedence
 
 extension Pool.Lifecycle {
 
@@ -13,10 +14,11 @@ extension Pool.Lifecycle.Precedence {
         waiter: Pool.Lifecycle.Waiter,
         outcome: Result<Success, Pool.Lifecycle.Error>
     ) -> Result<Success, Pool.Lifecycle.Error> {
-        Async.Precedence.resolve(
-            shutdown: !lifecycle.isOpen,
-            cancelled: waiter == .cancelled,
-            timedOut: false,
+        var conditions: Async.Precedence.Condition = []
+        if !lifecycle.isOpen { conditions.insert(.shutDown) }
+        if waiter == .cancelled { conditions.insert(.cancelled) }
+        return Async.Precedence.resolve(
+            conditions,
             success: outcome,
             onShutdown: .failure(.shutdown),
             onCancelled: .failure(.cancelled),

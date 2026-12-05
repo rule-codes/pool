@@ -1,5 +1,6 @@
 #if Concurrency
     import Async
+    internal import Async_Lifecycle
     public import Async_Waiter
     internal import Array
     public import Async_Mutex

@@ -6,6 +6,7 @@ public import Space
 
     private let _scopeCounter = Atomic<UInt64>(0)
 #else
+    internal import Async_Mutex
 
     private let _scopeCounterMutex = Async.Mutex<UInt64>(0)
 #endif

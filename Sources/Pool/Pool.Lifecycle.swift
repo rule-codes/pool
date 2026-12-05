@@ -1,4 +1,4 @@
-public import Async
+public import Async_Lifecycle
 
 extension Pool {
 

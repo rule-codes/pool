@@ -34,7 +34,8 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/async",
-            branch: "main"
+            branch: "main",
+            traits: [.trait(name: "Waiter", condition: .when(traits: ["Concurrency"]))]
         ),
         .package(
             url: "https://github.com/rule-codes/queue",
@@ -92,6 +93,9 @@ let package = Package(
             name: "Pool",
             dependencies: [
                 .product(name: "Async", package: "async"),
+                .product(name: "Async Lifecycle", package: "async"),
+                .product(name: "Async Mutex", package: "async"),
+                .product(name: "Async Precedence", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Effect", package: "effect"),
                 .product(name: "Ownership", package: "ownership"),
@@ -115,6 +119,7 @@ let package = Package(
                 .product(name: "Iterator", package: "iterator"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Waiter", package: "async"),
+                .product(name: "Async Lifecycle", package: "async"),
                 .product(name: "Async Mutex", package: "async"),
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Async Promise", package: "async"),
@@ -134,6 +139,9 @@ let package = Package(
                 .target(name: "Pool"),
                 .target(name: "Pool Bounded"),
                 .product(name: "Async", package: "async"),
+                .product(name: "Async Lifecycle", package: "async"),
+                .product(name: "Async Mutex", package: "async"),
+                .product(name: "Async Promise", package: "async"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Fixed", package: "fixed"),
                 .product(name: "Collection", package: "collection"),

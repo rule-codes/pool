@@ -3,6 +3,7 @@
     internal import Array
     internal import Async_Mutex
     internal import Async
+    internal import Async_Lifecycle
     internal import Async_Promise
     internal import Async_Waiter
     internal import Space

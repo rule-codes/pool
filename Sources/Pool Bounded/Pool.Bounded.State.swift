@@ -1,6 +1,7 @@
 #if Concurrency
     public import Array
     public import Async
+    public import Async_Lifecycle
     internal import Async_Promise
     public import Async_Waiter
     public import Buffer_Linear
@@ -252,7 +253,7 @@
         ) -> Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>? {
 
             var flagged = Async.Waiter.Queue.Drain<Async.Waiter.Queue.Flagged<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>>()
-            let entry = waiters.popEligible(flaggedInto: &flagged)
+            let entry = waiters.pop(flagged: &flagged)
 
             let currentLifecycle = lifecycle
             var removedCount = entry != nil ? 1 : 0
@@ -285,7 +286,7 @@
             let currentLifecycle = lifecycle
 
             var flagged = Async.Waiter.Queue.Drain<Async.Waiter.Queue.Flagged<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>>()
-            waiters.reapFlagged(into: &flagged)
+            waiters.reap(into: &flagged)
 
             var reapedCount = 0
             flagged.drain { flaggedEntry in

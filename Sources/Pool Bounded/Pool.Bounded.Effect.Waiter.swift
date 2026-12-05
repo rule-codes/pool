@@ -1,15 +1,12 @@
 #if Concurrency
 
-    public import Array_Primitive
+    public import Array
     public import Async_Waiter
     internal import Buffer_Linear
     internal import Buffer
     internal import Buffer_Ring
-    internal import Memory_Allocator_Pool
-    internal import Memory_Pool
-    internal import Memory_Allocator
     internal import Memory
-    internal import Buffer_Shared
+    internal import Buffer_Sharing
     internal import Storage
     internal import Store
     internal import Fixed
@@ -21,7 +18,7 @@
 
             case resume(Async.Waiter.Resumption)
 
-            case batch(Array_Primitive::Array<Async.Waiter.Resumption>)
+            case batch(Array::Array<Async.Waiter.Resumption>)
         }
     }
 #endif

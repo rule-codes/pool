@@ -1,6 +1,6 @@
 #if Concurrency
 
-    internal import Array_Primitive
+    internal import Array
     internal import Async_Mutex
     internal import Async
     internal import Async_Waiter

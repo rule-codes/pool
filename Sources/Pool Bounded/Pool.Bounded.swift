@@ -1,5 +1,4 @@
 #if Concurrency
-    internal import Array_Primitive
     internal import Array
     public import Async_Mutex
     public import Async_Promise
@@ -11,11 +10,8 @@
     internal import Buffer
     internal import Buffer_Linear
     internal import Buffer_Ring
-    internal import Memory_Allocator_Pool
-    internal import Memory_Pool
-    internal import Memory_Allocator
     internal import Memory
-    internal import Buffer_Shared
+    internal import Buffer_Sharing
     internal import Storage
     internal import Store
     internal import Fixed
@@ -314,7 +310,7 @@
                     return .dispose
                 }
 
-                var skipped = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
+                var skipped = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
                 guard let waiter = state.dequeueEligibleWaiter(skipped: &skipped) else {
                     state.transition(slot: slotIndex, to: .available(id))
                     state.pushAvailable(slotIndex)
@@ -485,7 +481,7 @@
 
                 state.metrics.releases += 1
 
-                var skipped = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
+                var skipped = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
                 if let waiter = state.dequeueEligibleWaiter(skipped: &skipped) {
 
@@ -570,7 +566,7 @@
         func pumpWaiters() {
 
             // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-            var pending: Array_Primitive::Array<Async.Waiter.Resumption> = _state.withLock { state in
+            var pending: Array::Array<Async.Waiter.Resumption> = _state.withLock { state in
                 state.reapFlaggedWaiters()
             }
 

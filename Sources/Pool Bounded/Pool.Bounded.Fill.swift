@@ -1,5 +1,4 @@
 #if Concurrency
-    internal import Array_Primitive
     internal import Array
     internal import Async_Mutex
     internal import Async
@@ -13,11 +12,8 @@
     internal import Buffer
     internal import Buffer_Linear
     internal import Buffer_Ring
-    internal import Memory_Allocator_Pool
-    internal import Memory_Pool
-    internal import Memory_Allocator
     internal import Memory
-    internal import Buffer_Shared
+    internal import Buffer_Sharing
     internal import Storage
     internal import Store
     internal import Fixed
@@ -133,7 +129,7 @@
                     state.transition(slot: slotIndex, to: .available(id))
                     state.metrics.fills += 1
 
-                    var skipped = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
+                    var skipped = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
                     guard let waiter = state.dequeueEligibleWaiter(skipped: &skipped) else {
 

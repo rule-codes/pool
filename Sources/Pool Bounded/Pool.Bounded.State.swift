@@ -1,5 +1,4 @@
 #if Concurrency
-    public import Array_Primitive
     public import Array
     public import Async
     internal import Async_Promise
@@ -7,11 +6,8 @@
     public import Buffer_Linear
     import Buffer
     internal import Buffer_Ring
-    internal import Memory_Allocator_Pool
-    internal import Memory_Pool
-    internal import Memory_Allocator
     internal import Memory
-    internal import Buffer_Shared
+    internal import Buffer_Sharing
     public import Storage
     import Store
     internal import Space
@@ -20,8 +16,7 @@
     internal import Ordinal
     internal import Iterator
     @_spi(Internal) internal import Pool
-    public import Queue_Primitive
-    internal import Queue
+    public import Queue
     public import Stack
 
     extension Pool.Bounded where Resource: ~Copyable {
@@ -253,7 +248,7 @@
         mutating func dequeueEligibleWaiter(
 
             // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-            skipped: inout Array_Primitive::Array<Async.Waiter.Resumption>
+            skipped: inout Array::Array<Async.Waiter.Resumption>
         ) -> Pool.Bounded<Resource>.Waiter.Entry? {
 
             var flagged = Async.Waiter.Queue.Drain<Pool.Bounded<Resource>.Waiter.Flagged>()
@@ -283,9 +278,9 @@
         @usableFromInline
 
         // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-        mutating func reapFlaggedWaiters() -> Array_Primitive::Array<Async.Waiter.Resumption> {
+        mutating func reapFlaggedWaiters() -> Array::Array<Async.Waiter.Resumption> {
 
-            var pending = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
+            var pending = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
             let currentLifecycle = lifecycle
 
@@ -317,9 +312,9 @@
         mutating func fail(
             waitersWith error: Pool.Lifecycle.Error
                 // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-        ) -> Array_Primitive::Array<Async.Waiter.Resumption> {
+        ) -> Array::Array<Async.Waiter.Resumption> {
 
-            var pending = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
+            var pending = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
             while let waiter = dequeueEligibleWaiter(skipped: &pending) {
                 pending.append(waiter.resumption(with: .failure(error)))

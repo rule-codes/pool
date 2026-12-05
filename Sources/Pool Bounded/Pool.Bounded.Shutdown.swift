@@ -1,6 +1,5 @@
 #if Concurrency
 
-    internal import Array_Primitive
     internal import Array
     internal import Async_Mutex
     internal import Async
@@ -8,7 +7,6 @@
     internal import Async_Waiter
     internal import Space
     internal import Ownership
-    internal import Queue_Primitive
     internal import Queue
     internal import Collection
 
@@ -16,11 +14,8 @@
     internal import Buffer
     internal import Buffer_Linear
     internal import Buffer_Ring
-    internal import Memory_Allocator_Pool
-    internal import Memory_Pool
-    internal import Memory_Allocator
     internal import Memory
-    internal import Buffer_Shared
+    internal import Buffer_Sharing
     internal import Storage
     internal import Store
     internal import Fixed
@@ -67,7 +62,7 @@
                     slotsToDrain.append((slotIndex, id))
                 }
 
-                var resumptions = Array_Primitive::Array<Async.Waiter.Resumption>(initialCapacity: 0)
+                var resumptions = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
                 state.waiters.drain { entry in
                     resumptions.append(entry.resumption(with: .failure(.shutdown)))
                 }

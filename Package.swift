@@ -58,7 +58,7 @@ let package = Package(
             traits: [.trait(name: "Generational", condition: .when(traits: ["Concurrency"])), .trait(name: "Memory", condition: .when(traits: ["Concurrency"]))]
         ),
         .package(url: "https://github.com/rule-codes/memory", branch: "main"),
-        .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear", "Ring", "Shared"]),
+        .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear", "Ring", "Sharing"]),
         .package(
             url: "https://github.com/rule-codes/space",
             branch: "main"
@@ -104,12 +104,10 @@ let package = Package(
             dependencies: [
                 .target(name: "Pool"),
                 .product(name: "Buffer Linear", package: "buffer"),
-                .product(name: "Buffer Shared", package: "buffer"),
+                .product(name: "Buffer Sharing", package: "buffer"),
                 .product(name: "Memory", package: "memory"),
-                .product(name: "Memory Allocator", package: "memory"),
                 .product(name: "Buffer", package: "buffer"),
                 .product(name: "Stack", package: "stack"),
-                .product(name: "Array Primitive", package: "array"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Fixed", package: "fixed"),
                 .product(name: "Index", package: "index"),
@@ -118,7 +116,6 @@ let package = Package(
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Waiter", package: "async"),
                 .product(name: "Async Mutex", package: "async"),
-                .product(name: "Queue Primitive", package: "queue"),
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Space", package: "space"),
@@ -126,8 +123,6 @@ let package = Package(
                 .product(name: "Either", package: "either"),
                 .product(name: "Collection", package: "collection"),
                 .product(name: "Buffer Ring", package: "buffer"),
-                .product(name: "Memory Allocator Pool", package: "memory"),
-                .product(name: "Memory Pool", package: "memory"),
                 .product(name: "Storage", package: "storage"),
                 .product(name: "Store", package: "store"),
             ]

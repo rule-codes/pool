@@ -14,14 +14,14 @@ extension `Pool.Lifecycle.State Tests` {
 extension `Pool.Lifecycle.State Tests`.Test.Unit {
     @Test
     func `initial state is open`() {
-        var state = Pool.Lifecycle.State.open
+        var state = Async.Lifecycle.State.open
         let isActive = state.shutdown.isActive
         #expect(!isActive)
     }
 
     @Test
     func `shutdown begin transitions to closing`() {
-        var state = Pool.Lifecycle.State.open
+        var state = Async.Lifecycle.State.open
         let transitioned = state.shutdown.begin()
         let isActive = state.shutdown.isActive
 
@@ -32,7 +32,7 @@ extension `Pool.Lifecycle.State Tests`.Test.Unit {
 
     @Test
     func `shutdown begin is idempotent`() {
-        var state = Pool.Lifecycle.State.open
+        var state = Async.Lifecycle.State.open
         _ = state.shutdown.begin()
         let secondAttempt = state.shutdown.begin()
 
@@ -42,7 +42,7 @@ extension `Pool.Lifecycle.State Tests`.Test.Unit {
 
     @Test
     func `shutdown complete transitions to closed`() {
-        var state = Pool.Lifecycle.State.closing
+        var state = Async.Lifecycle.State.closing
         let transitioned = state.shutdown.complete()
 
         #expect(transitioned)
@@ -51,7 +51,7 @@ extension `Pool.Lifecycle.State Tests`.Test.Unit {
 
     @Test
     func `shutdown complete from open fails`() {
-        var state = Pool.Lifecycle.State.open
+        var state = Async.Lifecycle.State.open
         let transitioned = state.shutdown.complete()
 
         #expect(!transitioned)
@@ -60,9 +60,9 @@ extension `Pool.Lifecycle.State Tests`.Test.Unit {
 
     @Test
     func `shutdown isActive for all states`() {
-        var open = Pool.Lifecycle.State.open
-        var closing = Pool.Lifecycle.State.closing
-        var closed = Pool.Lifecycle.State.closed
+        var open = Async.Lifecycle.State.open
+        var closing = Async.Lifecycle.State.closing
+        var closed = Async.Lifecycle.State.closed
         let openIsActive = open.shutdown.isActive
         let closingIsActive = closing.shutdown.isActive
         let closedIsActive = closed.shutdown.isActive
@@ -75,7 +75,7 @@ extension `Pool.Lifecycle.State Tests`.Test.Unit {
 extension `Pool.Lifecycle.State Tests`.Test.`Edge Case` {
     @Test
     func `closed state cannot transition further`() {
-        var state = Pool.Lifecycle.State.closed
+        var state = Async.Lifecycle.State.closed
 
         let beginResult = state.shutdown.begin()
         #expect(!beginResult)

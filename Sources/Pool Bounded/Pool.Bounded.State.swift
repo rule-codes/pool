@@ -37,7 +37,7 @@
             var next: UInt64
 
             @usableFromInline
-            var lifecycle: Pool.Lifecycle.State
+            var lifecycle: Async.Lifecycle.State
 
             @usableFromInline
             var metrics: Pool.Metrics
@@ -230,13 +230,13 @@
     extension Pool.Bounded.State where Resource: ~Copyable {
 
         @usableFromInline
-        mutating func addWaiter(_ waiter: consuming Pool.Bounded<Resource>.Waiter.Entry) {
+        mutating func addWaiter(_ waiter: consuming Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>) {
             waiters.enqueue(waiter)
             metrics.waiters += 1
         }
 
         @usableFromInline
-        mutating func popWaiter() -> Pool.Bounded<Resource>.Waiter.Entry? {
+        mutating func popWaiter() -> Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>? {
             guard let waiter = waiters.dequeue() else {
                 return nil
             }
@@ -249,9 +249,9 @@
 
             // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
             skipped: inout Array::Array<Async.Waiter.Resumption>
-        ) -> Pool.Bounded<Resource>.Waiter.Entry? {
+        ) -> Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>? {
 
-            var flagged = Async.Waiter.Queue.Drain<Pool.Bounded<Resource>.Waiter.Flagged>()
+            var flagged = Async.Waiter.Queue.Drain<Async.Waiter.Queue.Flagged<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>>()
             let entry = waiters.popEligible(flaggedInto: &flagged)
 
             let currentLifecycle = lifecycle
@@ -284,7 +284,7 @@
 
             let currentLifecycle = lifecycle
 
-            var flagged = Async.Waiter.Queue.Drain<Pool.Bounded<Resource>.Waiter.Flagged>()
+            var flagged = Async.Waiter.Queue.Drain<Async.Waiter.Queue.Flagged<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>>()
             waiters.reapFlagged(into: &flagged)
 
             var reapedCount = 0

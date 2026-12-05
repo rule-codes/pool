@@ -1,4 +1,6 @@
 #if Concurrency
+    import Async
+    public import Async_Waiter
     internal import Array
     public import Async_Mutex
     public import Async_Promise
@@ -345,13 +347,13 @@
 
         @usableFromInline
         func suspendForSlot() async throws(Pool.Lifecycle.Error) -> (Slot.Index, Pool.ID) {
-            let flag = Flag()
+            let flag = Async.Waiter.Flag()
 
             let outcome: Outcome = await withTaskCancellationHandler {
                 await withCheckedContinuation { continuation in
 
                     let immediate: Async.Waiter.Resumption? = _state.withLock { state in
-                        let waiter = Waiter.Entry(
+                        let waiter = Async.Waiter.Entry<Outcome, Waiter.Metadata>(
                             continuation: Async.Continuation(continuation),
                             flag: flag,
                             metadata: Waiter.Metadata()
@@ -600,16 +602,5 @@
 
         @usableFromInline
         typealias Entry = Ownership.Slot<Resource>
-    }
-#endif
-
-#if Concurrency
-    import Async
-    public import Async_Waiter
-
-    extension Pool.Bounded where Resource: ~Copyable {
-
-        @usableFromInline
-        typealias Flag = Async.Waiter.Flag
     }
 #endif

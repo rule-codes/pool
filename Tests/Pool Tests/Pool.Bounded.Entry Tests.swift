@@ -56,7 +56,7 @@
         func `multiple move cycles work correctly`() {
             let entry = Entry()
 
-            (0..<10).forEach { i in
+            for i in 0..<10 {
                 entry.move.in(i)
                 let value = entry.move.out
                 #expect(value == i)

@@ -6,4 +6,4 @@ homepage: "https://rule.codes"
 readme:
   family: E
 embedded-target: "Pool Bounded"
-layer: atoms
+class: atom

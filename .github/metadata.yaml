@@ -1,9 +1,0 @@
-description: "Pool.Bounded<Resource> — a bounded async resource pool: scoped acquire/release of ~Copyable resources, with backpressure when exhausted and a destroy hook at shutdown."
-topics:
-  - molecules
-  - pool
-homepage: "https://rule.codes"
-readme:
-  family: E
-embedded-target: "Pool Bounded"
-class: atom

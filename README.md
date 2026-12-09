@@ -1,6 +1,6 @@
 # pool
 
-Use this package when tasks need exclusive, temporary use of a limited number of costly resources, such as connections or handles, including `~Copyable` and non-`Sendable` ones. Start from `Pool.Bounded<Resource>`: build it without `create` to fill it yourself through `Pool.Bounded<Resource>.Fill`, or with `create` to have it create resources on demand. `Pool.Acquire<Resource>` and `Pool.Release<Resource>` only describe pool access as effects for an effect handler; this package does not handle them. For reusable fixed-size memory blocks, use the `Memory Pool` library of swift-memory-allocation instead.
+Use this package when tasks need exclusive, temporary use of a limited number of costly resources, such as connections or handles, including `~Copyable` and non-`Sendable` ones. Start from `Pool.Bounded<Resource>`: build it without `create` to fill it yourself through `Pool.Bounded<Resource>.Fill`, or with `create` to have it create resources on demand. `Pool.Acquire<Resource>` and `Pool.Release<Resource>` only describe pool access as effects for an effect handler; this package does not handle them. For reusable fixed-size memory blocks, use the `Memory Pool` library of Memory Allocation instead.
 
 ## Laws
 

@@ -21,7 +21,6 @@
         return pool
     }
 
-    /// A count that a test can await: `wait(reaching:)` returns once `bump()` has run that many times.
     private final class Counter: Sendable {
         let state = Mutex(State())
     }

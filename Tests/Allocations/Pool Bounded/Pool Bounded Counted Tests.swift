@@ -1,0 +1,103 @@
+#if (os(macOS) || os(Linux)) && !DEBUG
+    import Benchmark
+    import Pool
+    import Pool_Bounded
+    import Testing
+
+    extension Allocations {
+        static func eager() -> Pool.Bounded<Swift.Int> {
+            Pool.Bounded<Swift.Int>(capacity: 2, destroy: { _ in })
+        }
+
+        static func cycle(_ pool: Pool.Bounded<Swift.Int>) async {
+            try? await pool.fill(7)
+            let _: Swift.Int? = try? await pool.acquire { .invalid($0) }
+        }
+
+        @Test
+        func `Pool.Bounded.init(capacity:check:destroy:) by hand`() {
+            Self.record("Pool.Bounded.init(capacity:check:destroy:)", expected: 9) {
+                Benchmark.consume(Pool.Bounded<Swift.Int>(capacity: 2, destroy: { _ in }))
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.init(capacity:check:create:destroy:) by hand`() {
+            Self.record("Pool.Bounded.init(capacity:check:create:destroy:)", expected: 9) {
+                Benchmark.consume(Pool.Bounded<Swift.Int>(capacity: 2, create: { 7 }, destroy: { _ in }))
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.metrics by hand`() {
+            let pool = Self.eager()
+            Self.record("Pool.Bounded.metrics", expected: 0) {
+                Benchmark.consume(pool.metrics)
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.acquire by hand`() {
+            let pool = Self.eager()
+            Self.record("Pool.Bounded.acquire", expected: 0) {
+                Benchmark.consume(pool.acquire)
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.fill by hand`() {
+            let pool = Self.eager()
+            Self.record("Pool.Bounded.fill", expected: 0) {
+                Benchmark.consume(pool.fill)
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.shutdown by hand`() {
+            let pool = Self.eager()
+            Self.record("Pool.Bounded.shutdown", expected: 0) {
+                Benchmark.consume(pool.shutdown)
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.Fill.callAsFunction(_:) by hand`() {
+            let pool = Self.eager()
+            Self.record("Pool.Bounded.Fill.callAsFunction(_:)", expected: 4) {
+                await Self.cycle(pool)
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.Acquire.callAsFunction(_:) by hand`() {
+            let pool = Self.eager()
+            Self.record("Pool.Bounded.Acquire.callAsFunction(_:)", expected: 4) {
+                await Self.cycle(pool)
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.Fill.batch(_:) by hand`() {
+            let pool = Self.eager()
+            Self.record("Pool.Bounded.Fill.batch(_:)", expected: 4) {
+                var remaining = 1
+                let filled = try? await pool.fill.batch {
+                    guard remaining > 0 else { return nil }
+                    remaining -= 1
+                    return 7
+                }
+                Benchmark.consume(filled)
+                let _: Swift.Int? = try? await pool.acquire { .invalid($0) }
+            }
+        }
+
+        @Test
+        func `Pool.Bounded.Shutdown.callAsFunction() by hand`() {
+            Self.record("Pool.Bounded.Shutdown.callAsFunction()", expected: 13) {
+                let pool = Self.eager()
+                await pool.shutdown()
+                Benchmark.consume(pool)
+            }
+        }
+    }
+#endif

@@ -10,8 +10,8 @@
         }
 
         static func cycle(_ pool: Pool.Bounded<Swift.Int>) async {
-            try? await pool.fill(7)
-            let _: Swift.Int? = try? await pool.acquire { .invalid($0) }
+            do { try await pool.fill(7) } catch {}
+            do { let _: Swift.Int? = try await pool.acquire { .invalid($0) } } catch {}
         }
 
         @Test
@@ -81,13 +81,15 @@
             let pool = Self.eager()
             Self.record("Pool.Bounded.Fill.batch(_:)", expected: 4) {
                 var remaining = 1
-                let filled = try? await pool.fill.batch {
-                    guard remaining > 0 else { return nil }
-                    remaining -= 1
-                    return 7
-                }
-                Benchmark.consume(filled)
-                let _: Swift.Int? = try? await pool.acquire { .invalid($0) }
+                do {
+                    let filled = try await pool.fill.batch {
+                        guard remaining > 0 else { return nil }
+                        remaining -= 1
+                        return 7
+                    }
+                    Benchmark.consume(filled)
+                } catch {}
+                do { let _: Swift.Int? = try await pool.acquire { .invalid($0) } } catch {}
             }
         }
 

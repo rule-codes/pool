@@ -14,7 +14,7 @@
         @Test
         func `Pool.Capacity.init(_:) by hand`() {
             Self.record("Pool.Capacity.init(_:)", expected: 0) {
-                Benchmark.consume(try? Pool.Capacity(Self.cardinal))
+                do { Benchmark.consume(try Pool.Capacity(Self.cardinal)) } catch {}
             }
         }
 

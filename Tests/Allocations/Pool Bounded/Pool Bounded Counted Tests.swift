@@ -101,5 +101,48 @@
                 Benchmark.consume(pool)
             }
         }
+
+        @Test
+        func `Pool.Bounded.Acquire.callAsFunction() by hand`() async {
+            let pool = Self.eager()
+            do { try await pool.fill(7) } catch {}
+            Self.record("Pool.Bounded.Acquire.callAsFunction()", expected: 0) {
+                do { try await pool.acquire().release() } catch {}
+            }
+            await pool.shutdown()
+        }
+
+        @Test
+        func `Pool.Bounded.Loan.release() by hand`() async {
+            let pool = Self.eager()
+            do { try await pool.fill(7) } catch {}
+            Self.record("Pool.Bounded.Loan.release()", expected: 0) {
+                do { try await pool.acquire().release() } catch {}
+            }
+            await pool.shutdown()
+        }
+
+        @Test
+        func `Pool.Bounded.Loan.resource by hand`() async {
+            let pool = Self.eager()
+            do { try await pool.fill(7) } catch {}
+            Self.record("Pool.Bounded.Loan.resource", expected: 0) {
+                do { Benchmark.consume(try await pool.acquire().resource) } catch {}
+            }
+            await pool.shutdown()
+        }
+
+        @Test
+        func `Pool.Bounded.Loan.discard() by hand`() async {
+            let pool = Self.eager()
+            // CEILING: each cycle fills the pool again, and a discarded loan starts the task that destroys its resource.
+            Self.record("Pool.Bounded.Loan.discard()", expected: 11) {
+                do {
+                    try await pool.fill(7)
+                    try await pool.acquire().discard()
+                } catch {}
+            }
+            await pool.shutdown()
+        }
     }
 #endif

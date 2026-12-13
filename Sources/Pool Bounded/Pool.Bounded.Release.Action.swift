@@ -21,9 +21,9 @@
                 skipped: Array::Array<Async.Waiter.Resumption>
             )
 
-            case returnToPool(skipped: Array::Array<Async.Waiter.Resumption>)
+            case returnToPool(skipped: Array::Array<Async.Waiter.Resumption>?)
 
-            case dispose(skipped: Array::Array<Async.Waiter.Resumption>)
+            case dispose(skipped: Array::Array<Async.Waiter.Resumption>?)
         }
     }
 #endif

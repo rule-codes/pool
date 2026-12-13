@@ -29,17 +29,22 @@
 
     extension Pool.Bounded.Acquire where Resource: ~Copyable {
 
-        nonisolated(nonsending) public func callAsFunction<T: ~Copyable, E: Swift::Error>(
-            _ body:
-                nonisolated(nonsending) (inout sending Resource) async throws(E)
-                -> sending Pool.Bounded<Resource>.Disposition<T>
-        ) async throws(Either<Pool.Lifecycle.Error, E>) -> sending T {
+        nonisolated(nonsending) public func callAsFunction() async throws(Pool.Lifecycle.Error)
+            -> sending Pool.Bounded<Resource>.Loan
+        {
+            Pool.Bounded<Resource>.Loan(lease: try await lease())
+        }
+
+        @usableFromInline
+        nonisolated(nonsending) func lease() async throws(Pool.Lifecycle.Error)
+            -> sending Pool.Bounded<Resource>.Lease
+        {
             while true {
                 let slot: (Pool.Bounded<Resource>.Slot.Index, Pool.ID)
                 do throws(Pool.Lifecycle.Error) {
                     slot = try await pool.acquireSlot()
                 } catch {
-                    throw .left(error == .cancelled ? pool.cancellation() : error)
+                    throw error == .cancelled ? pool.cancellation() : error
                 }
                 let (slotIndex, id) = slot
                 var resource = pool.entries.underlying[
@@ -53,7 +58,7 @@
                         id: id,
                         as: .invalid
                     ) {
-                        throw .left(error)
+                        throw error
                     }
                     continue
                 }
@@ -63,7 +68,7 @@
                 }
                 if isShutdown {
                     _ = await pool.release(resource, from: slotIndex, id: id, as: .invalid)
-                    throw .left(.shutdown)
+                    throw .shutdown
                 }
                 if Task.isCancelled {
                     if let error = await pool.release(
@@ -72,56 +77,65 @@
                         id: id,
                         as: .reusable
                     ) {
-                        throw .left(error)
+                        throw error
                     }
-                    throw .left(pool.cancellation())
+                    throw pool.cancellation()
                 }
 
-                let disposition: Pool.Bounded<Resource>.Disposition<T>
-                do throws(E) {
-                    disposition = try await body(&resource)
-                } catch {
-                    let releaseError = await pool.release(
-                        resource,
-                        from: slotIndex,
-                        id: id,
-                        as: .invalid
-                    )
-                    if let releaseError {
-                        throw .left(releaseError)
-                    }
-                    if Task.isCancelled {
-                        throw .left(pool.cancellation())
-                    }
-                    throw .right(error)
-                }
-
-                let cancelled = Task.isCancelled
-                let value: T
-                let release: Pool.Bounded<Resource>.Release.Disposition
-                switch consume disposition {
-                case .reusable(let returned):
-                    value = returned
-                    release = .reusable
-
-                case .invalid(let returned):
-                    value = returned
-                    release = .invalid
-                }
-
-                if let error = await pool.release(
-                    resource,
-                    from: slotIndex,
-                    id: id,
-                    as: release
-                ) {
-                    throw .left(error)
-                }
-                if cancelled {
-                    throw .left(pool.cancellation())
-                }
-                return value
+                return Pool.Bounded<Resource>.Lease(
+                    resource: resource,
+                    pool: pool,
+                    slot: slotIndex,
+                    id: id
+                )
             }
+        }
+
+        nonisolated(nonsending) public func callAsFunction<T: ~Copyable, E: Swift::Error>(
+            _ body:
+                nonisolated(nonsending) (inout sending Resource) async throws(E)
+                -> sending Pool.Bounded<Resource>.Disposition<T>
+        ) async throws(Either<Pool.Lifecycle.Error, E>) -> sending T {
+            var lease: Pool.Bounded<Resource>.Lease
+            do throws(Pool.Lifecycle.Error) {
+                lease = try await self.lease()
+            } catch {
+                throw .left(error)
+            }
+
+            let disposition: Pool.Bounded<Resource>.Disposition<T>
+            do throws(E) {
+                disposition = try await body(&lease.resource)
+            } catch {
+                if let releaseError = await lease.settle(as: .invalid) {
+                    throw .left(releaseError)
+                }
+                if Task.isCancelled {
+                    throw .left(pool.cancellation())
+                }
+                throw .right(error)
+            }
+
+            let cancelled = Task.isCancelled
+            let value: T
+            let release: Pool.Bounded<Resource>.Release.Disposition
+            switch consume disposition {
+            case .reusable(let returned):
+                value = returned
+                release = .reusable
+
+            case .invalid(let returned):
+                value = returned
+                release = .invalid
+            }
+
+            if let error = await lease.settle(as: release) {
+                throw .left(error)
+            }
+            if cancelled {
+                throw .left(pool.cancellation())
+            }
+            return value
         }
     }
 

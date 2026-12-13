@@ -18,6 +18,7 @@
     internal import Storage
     internal import Store
     internal import Fixed
+    internal import Queue
 
     extension Pool {
 
@@ -439,6 +440,22 @@
             id: Pool.ID,
             as disposition: Release.Disposition
         ) async -> Pool.Lifecycle.Error? {
+            guard give(resource, from: slotIndex, id: id, as: disposition) else {
+                return nil
+            }
+            await dispose(parkedAt: slotIndex)
+            return _state.withLock { state in
+                state.lifecycle.shutdown.isActive ? .shutdown : nil
+            }
+        }
+
+        @usableFromInline
+        func give(
+            _ resource: consuming sending Resource,
+            from slotIndex: Slot.Index,
+            id: Pool.ID,
+            as disposition: Release.Disposition
+        ) -> Bool {
             var resource = resource
             let isReusable: Bool
             switch disposition {
@@ -454,24 +471,6 @@
                 isReusable = false
             }
 
-            guard isReusable else {
-                _state.withLock { state in
-                    guard case .out(let currentId) = state.slots[slotIndex].state,
-                        currentId == id
-                    else {
-                        preconditionFailure("Release called with mismatched slot state or ID")
-                    }
-                    state.metrics.releases += 1
-                    state.transition(slot: slotIndex, to: .disposing(id))
-                }
-
-                await destructor(resource)
-                await complete(disposalAt: slotIndex)
-                return _state.withLock { state in
-                    state.lifecycle.shutdown.isActive ? .shutdown : nil
-                }
-            }
-
             entries.underlying[slotIndex.retag(Entry.self)].move.in(resource)
 
             let action: Release.Action = _state.withLock { state in
@@ -483,6 +482,21 @@
                 }
 
                 state.metrics.releases += 1
+
+                guard isReusable else {
+                    state.transition(slot: slotIndex, to: .disposing(id))
+                    return .dispose(skipped: nil)
+                }
+
+                guard !state.waiters.isEmpty else {
+                    guard !state.lifecycle.shutdown.isActive else {
+                        state.transition(slot: slotIndex, to: .disposing(id))
+                        return .dispose(skipped: nil)
+                    }
+                    state.transition(slot: slotIndex, to: .available(id))
+                    state.pushAvailable(slotIndex)
+                    return .returnToPool(skipped: nil)
+                }
 
                 var skipped = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
 
@@ -506,32 +520,32 @@
                 skipped.drain { $0.resume() }
 
                 perform(.waiter(.resume(resumption)))
+                return false
 
-            case .returnToPool(var skipped):
-                skipped.drain { $0.resume() }
+            case .returnToPool(let skipped):
+                if var skipped {
+                    skipped.drain { $0.resume() }
+                }
 
                 let effect: Effect = _state.withLock { state in
                     state.checkShutdownComplete()
                 }
                 perform(effect)
+                return false
 
-            case .dispose(var skipped):
-                skipped.drain { $0.resume() }
-
-                let resource = entries.underlying[slotIndex.retag(Entry.self)].move.out
-
-                await destructor(resource)
-
-                let effect: Effect = _state.withLock { state in
-                    state.transition(slot: slotIndex, to: .empty)
-                    state.metrics.closed += 1
-                    return state.checkShutdownComplete()
+            case .dispose(let skipped):
+                if var skipped {
+                    skipped.drain { $0.resume() }
                 }
-                perform(effect)
-                return .shutdown
+                return true
             }
+        }
 
-            return nil
+        @usableFromInline
+        func dispose(parkedAt slotIndex: Slot.Index) async {
+            let resource = entries.underlying[slotIndex.retag(Entry.self)].move.out
+            await destructor(resource)
+            await complete(disposalAt: slotIndex)
         }
 
         @usableFromInline

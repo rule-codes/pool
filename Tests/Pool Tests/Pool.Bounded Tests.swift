@@ -1,6 +1,5 @@
 #if Concurrency
     import Async
-    import Async_Mutex
     import Async_Promise
     import Either
     import Synchronization

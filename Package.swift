@@ -59,6 +59,7 @@ let package = Package(
             traits: [.trait(name: "Generational", condition: .when(traits: ["Concurrency"])), .trait(name: "Memory", condition: .when(traits: ["Concurrency"]))]
         ),
         .package(url: "https://github.com/rule-codes/memory", branch: "main"),
+        .package(url: "https://github.com/rule-codes/lock", branch: "main"),
         .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear", "Ring", "Sharing"]),
         .package(
             url: "https://github.com/rule-codes/space",
@@ -94,7 +95,6 @@ let package = Package(
             dependencies: [
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Lifecycle", package: "async"),
-                .product(name: "Async Mutex", package: "async"),
                 .product(name: "Async Precedence", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Effect", package: "effect"),
@@ -106,6 +106,7 @@ let package = Package(
         .target(
             name: "Pool Bounded",
             dependencies: [
+                .product(name: "Lock", package: "lock"),
                 .target(name: "Pool"),
                 .product(name: "Buffer Linear", package: "buffer"),
                 .product(name: "Buffer Sharing", package: "buffer"),
@@ -120,7 +121,6 @@ let package = Package(
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Waiter", package: "async"),
                 .product(name: "Async Lifecycle", package: "async"),
-                .product(name: "Async Mutex", package: "async"),
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Space", package: "space"),
@@ -140,7 +140,6 @@ let package = Package(
                 .target(name: "Pool Bounded"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Lifecycle", package: "async"),
-                .product(name: "Async Mutex", package: "async"),
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Fixed", package: "fixed"),

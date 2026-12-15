@@ -3,7 +3,7 @@
     internal import Async_Lifecycle
     public import Async_Waiter
     internal import Array
-    public import Async_Mutex
+    public import Lock
     public import Async_Promise
     internal import Ownership
     @_spi(Internal) internal import Pool
@@ -24,8 +24,10 @@
 
         public final class Bounded<Resource: ~Copyable>: Sendable {
 
+            // swift-linter:disable:next lock without reason
+            // REASON: acquire, release and a cancellation handler, which is synchronous, change the slots and the waiters, so an actor cannot hold the pool; the slots and the queue of waiters change together, which an atomic cannot do.
             @usableFromInline
-            let _state: Async.Mutex<State>
+            let _state: Lock<State>
 
             @usableFromInline
             let shutdownGate: Async.Gate
@@ -43,7 +45,9 @@
 
             #if DEBUG
 
-                let enqueue = Mutex<(@Sendable () -> Void)?>(nil)
+                // swift-linter:disable:next lock without reason
+                // REASON: a test installs this hook from its own task while the pool calls it from any thread; a closure does not fit an atomic, and the hook exists only in a debug build.
+                let enqueue = Lock<(@Sendable () -> Void)?>(nil)
             #endif
 
             public init(
@@ -51,7 +55,7 @@
                 check: (@Sendable (inout Resource) -> Bool)? = nil,
                 destroy: @escaping @Sendable (consuming Resource) async -> Void
             ) {
-                self._state = Async.Mutex(State(capacity: capacity.value))
+                self._state = Lock(State(capacity: capacity.value))
                 self.shutdownGate = Async.Gate()
                 self.scope = Pool.Scope()
                 self.policy = .eager(destroy)
@@ -81,7 +85,7 @@
                     @escaping @Sendable () async throws(Pool.Lifecycle.Error) -> sending Resource,
                 destroy: @escaping @Sendable (consuming Resource) async -> Void
             ) {
-                self._state = Async.Mutex(State(capacity: capacity.value))
+                self._state = Lock(State(capacity: capacity.value))
                 self.shutdownGate = Async.Gate()
                 self.scope = Pool.Scope()
                 self.policy = .lazy(Creation(create: create, destroy: destroy))

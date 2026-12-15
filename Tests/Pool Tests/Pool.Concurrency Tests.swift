@@ -1,5 +1,4 @@
 #if Concurrency
-    import Async_Mutex
     import Either
     import Fixed
     import Synchronization

@@ -1,7 +1,7 @@
 #if Concurrency
 
     internal import Async_Lifecycle
-    internal import Async_Mutex
+    internal import Lock
     public import Either
     internal import Fixed
     internal import Ownership

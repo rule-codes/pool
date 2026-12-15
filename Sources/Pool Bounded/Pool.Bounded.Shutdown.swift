@@ -1,7 +1,7 @@
 #if Concurrency
 
     internal import Array
-    internal import Async_Mutex
+    internal import Lock
     internal import Async
     internal import Async_Lifecycle
     internal import Async_Promise

@@ -103,6 +103,11 @@
                     pool.perform(effect)
                 }
 
+                let disposals = pool._state.withLock { state in state.disposals }
+                for disposal in disposals {
+                    await disposal.value
+                }
+
                 await pool.shutdownGate.wait()
             }
         }

@@ -40,12 +40,11 @@
         consuming func give(as disposition: Pool.Bounded<Resource>.Release.Disposition) {
             let pool = pool
             let slot = slot
+            let id = id
             // SAFETY: the lease owned the resource alone, so nothing else refers to it when it leaves.
             nonisolated(unsafe) let resource = resource
             guard unsafe pool.give(resource, from: slot, id: id, as: disposition) else { return }
-            // swift-linter:disable:next discarded task
-            // REASON: a give-back cannot await, so the destruction of a resource that is not reusable runs in a task of its own; shutdown waits for it.
-            Task { await pool.dispose(parkedAt: slot) }
+            pool.keep(disposal: Task { await pool.dispose(parkedAt: slot) }, at: slot, id: id)
         }
 
         @usableFromInline

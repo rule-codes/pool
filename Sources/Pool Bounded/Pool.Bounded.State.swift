@@ -112,7 +112,11 @@
             switch oldState {
             case .out: outstanding -= 1
             case .creating: creating -= 1
-            case .disposing: disposing -= 1
+
+            case .disposing:
+                disposing -= 1
+                slots[index].disposal = nil
+
             case .empty, .available: break
             }
 
@@ -211,6 +215,30 @@
         @inlinable
         mutating func popAvailable() -> Pool.Bounded<Resource>.Slot.Index? {
             available.pop()
+        }
+    }
+
+    extension Pool.Bounded.State where Resource: ~Copyable {
+
+        @usableFromInline
+        mutating func keep(
+            disposal: Task<Void, Never>,
+            at index: Pool.Bounded<Resource>.Slot.Index,
+            id: Pool.ID
+        ) {
+            guard case .disposing(let current) = slots[index].state, current == id else { return }
+            slots[index].disposal = disposal
+        }
+
+        @usableFromInline
+        var disposals: [Task<Void, Never>] {
+            var tasks: [Task<Void, Never>] = []
+            var position = slots.startIndex
+            while position < slots.endIndex {
+                if let disposal = slots[position].disposal { tasks.append(disposal) }
+                position = slots.index(after: position)
+            }
+            return tasks
         }
     }
 

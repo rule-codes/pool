@@ -13,9 +13,13 @@
             var state: State
 
             @usableFromInline
+            var disposal: Task<Void, Never>?
+
+            @usableFromInline
             init(index: Index) {
                 self.index = index
                 self.state = .empty
+                self.disposal = nil
             }
         }
     }

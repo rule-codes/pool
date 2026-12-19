@@ -544,6 +544,13 @@
         }
 
         @usableFromInline
+        func keep(disposal: Task<Void, Never>, at slotIndex: Slot.Index, id: Pool.ID) {
+            _state.withLock { state in
+                state.keep(disposal: disposal, at: slotIndex, id: id)
+            }
+        }
+
+        @usableFromInline
         func dispose(parkedAt slotIndex: Slot.Index) async {
             let resource = entries.underlying[slotIndex.retag(Entry.self)].move.out
             await destructor(resource)

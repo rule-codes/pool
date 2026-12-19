@@ -24,8 +24,7 @@
 
         public final class Bounded<Resource: ~Copyable>: Sendable {
 
-            // swift-linter:disable:next lock without reason
-            // REASON: acquire, release and a cancellation handler, which is synchronous, change the slots and the waiters, so an actor cannot hold the pool; the slots and the queue of waiters change together, which an atomic cannot do.
+            // SAFETY: acquire, release and a cancellation handler, which is synchronous, change the slots and the waiters, so an actor cannot hold the pool; the slots and the queue of waiters change together, which an atomic cannot do.
             @usableFromInline
             let _state: Lock<State>
 
@@ -45,8 +44,7 @@
 
             #if DEBUG
 
-                // swift-linter:disable:next lock without reason
-                // REASON: a test installs this hook from its own task while the pool calls it from any thread; a closure does not fit an atomic, and the hook exists only in a debug build.
+                // SAFETY: a test installs this hook from its own task while the pool calls it from any thread; a closure does not fit an atomic, and the hook exists only in a debug build.
                 let enqueue = Lock<(@Sendable () -> Void)?>(nil)
             #endif
 

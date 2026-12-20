@@ -14,7 +14,7 @@
     private typealias TestPool = Pool.Bounded<Int>
 
     extension `Pool.Bounded.Loan Tests`.Unit {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a dropped loan is back in the pool`() async throws {
             let pool = TestPool(capacity: 1, destroy: { _ in })
             try await pool.fill(41)
@@ -39,7 +39,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a discarded loan has its resource destroyed`() async throws {
             let destroyed = Mutex(0)
             let pool = TestPool(
@@ -60,7 +60,7 @@
     }
 
     extension `Pool.Bounded.Loan Tests`.`Edge Case` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a released loan that fails the check is destroyed`() async throws {
             let destroyed = Mutex(0)
             let pool = TestPool(
@@ -80,7 +80,7 @@
         }
 
         #if DEBUG
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `a loan dropped during shutdown is destroyed before shutdown returns`() async throws {
                 let destroyed = Mutex(0)
                 let pool = TestPool(
@@ -115,7 +115,7 @@
 
     extension `Pool.Bounded.Loan Tests`.Integration {
         #if DEBUG
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `waiters get a released loan's resource in arrival order`() async throws {
                 let pool = TestPool(capacity: 1, destroy: { _ in })
                 try await pool.fill(0)
@@ -149,7 +149,7 @@
             }
         #endif
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a loan moves between tasks`() async throws {
             let pool = TestPool(capacity: 1, destroy: { _ in })
             try await pool.fill(1)

@@ -18,7 +18,7 @@
     private typealias TestPool = Pool.Bounded<Int>
 
     extension `Pool.Bounded Tests`.Unit {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `reusable disposition returns the resource to the pool`() async throws {
             let pool = TestPool(capacity: 1, destroy: { _ in })
             try await pool.fill(41)
@@ -39,7 +39,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `pool accepts a non-Sendable resource`() async throws {
             let pool = Pool.Bounded<Handle>(capacity: 1, destroy: { _ in })
             try await pool.fill(Handle(value: 7))
@@ -53,7 +53,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `lazy creation validates before body delivery`() async throws {
             let destroyed = Mutex(0)
             let pool = TestPool(
@@ -80,7 +80,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `lazy initializer orders capacity check create destroy`() async throws {
             let pool = TestPool(
                 capacity: 1,
@@ -98,7 +98,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `batch fill returns a typed count`() async throws {
             let pool = TestPool(capacity: 2, destroy: { _ in })
 
@@ -111,7 +111,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `lazy initializer defaults check when omitted`() async throws {
             let pool = TestPool(
                 capacity: 1,
@@ -127,7 +127,7 @@
     }
 
     extension `Pool.Bounded Tests`.`Edge Case` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `explicit invalid disposition awaits asynchronous destruction`() async throws {
             let started = Async.Gate()
             let allow = Async.Gate()
@@ -162,7 +162,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `body throw is terminal`() async throws {
             let destroyed = Mutex(0)
             let pool = TestPool(
@@ -190,7 +190,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `body cancellation keeps the resource the body returned as reusable`() async throws {
             let bodyStarted = Async.Gate()
             let releaseBody = Async.Gate()
@@ -231,7 +231,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `cancellation after obtaining the resource returns it to a pool without create`()
             async throws
         {
@@ -277,7 +277,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `full fill disposal remains joined to concurrent shutdown`() async throws {
             let started = Async.Gate()
             let allow = Async.Gate()
@@ -319,7 +319,7 @@
 
     #if DEBUG
         extension `Pool.Bounded Tests`.Integration {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `failed return validation replaces before waiter delivery`() async throws {
                 let firstBody = Async.Gate()
                 let releaseFirst = Async.Gate()
@@ -365,7 +365,7 @@
                 await pool.shutdown()
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `replacement creation failure fails queued acquisition`() async throws {
                 let firstBody = Async.Gate()
                 let releaseFirst = Async.Gate()
@@ -416,7 +416,7 @@
                 await pool.shutdown()
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `shutdown is an idempotent join that awaits every disposal`() async throws {
                 let started = Async.Gate()
                 let allow = Async.Gate()

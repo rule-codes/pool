@@ -102,7 +102,7 @@
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Pool.Bounded.Acquire.callAsFunction() by hand`() async {
             let pool = Self.eager()
             do { try await pool.fill(7) } catch {}
@@ -112,7 +112,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Pool.Bounded.Loan.release() by hand`() async {
             let pool = Self.eager()
             do { try await pool.fill(7) } catch {}
@@ -122,7 +122,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Pool.Bounded.Loan.resource by hand`() async {
             let pool = Self.eager()
             do { try await pool.fill(7) } catch {}
@@ -132,7 +132,7 @@
             await pool.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Pool.Bounded.Loan.discard() by hand`() async {
             let pool = Self.eager()
             // CEILING: each cycle fills the pool again, and a discarded loan starts the task that destroys its resource.

@@ -59,7 +59,7 @@
 
     #if DEBUG
         extension `Pool.Bounded Tests` {
-            @Test(arguments: [8, 24])
+            @Test(.timeLimit(.minutes(1)), arguments: [8, 24])
             func `capacity-1 hand-off chain: every waiter resumes exactly once`(width: Int) async throws {
                 let pool = makePrefilled(7)
                 let bodies = Counter()
@@ -96,7 +96,7 @@
                 await pool.shutdown()
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `cancellation races resumption without losing the resource`() async throws {
                 let pool = makePrefilled(3)
                 let release = Counter()
@@ -148,7 +148,7 @@
                 await pool.shutdown()
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `shutdown drains every pending waiter and completes after the holder releases`()
                 async throws
             {
@@ -219,7 +219,7 @@
                 #expect(metrics.outstanding.current == 0)
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `suspend racing disposal completion claims the empty lazy slot`()
                 async throws(Pool.Lifecycle.Error)
             {

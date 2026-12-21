@@ -47,32 +47,7 @@
             public func callAsFunction() async
         {
 
-            let action: Drain = pool._state.withLock { state in
-
-                guard state.lifecycle.shutdown.begin() else {
-                    return .alreadyShuttingDown
-                }
-
-                var slotsToDrain: [(Pool.Bounded<Resource>.Slot.Index, Pool.ID)] = []
-                while let slotIndex = state.popAvailable() {
-                    guard case .available(let id) = state.slots[slotIndex].state else {
-                        continue
-                    }
-
-                    state.transition(slot: slotIndex, to: .disposing(id))
-                    slotsToDrain.append((slotIndex, id))
-                }
-
-                var resumptions = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
-                state.waiters.drain { entry in
-                    resumptions.append(entry.resumption(with: .failure(.shutdown)))
-                }
-                state.metrics.waiters = 0
-
-                return .drain(slotsToDrain, resumptions: resumptions)
-            }
-
-            switch consume action {
+            switch drain() {
             case .alreadyShuttingDown:
                 await pool.shutdownGate.wait()
                 return
@@ -109,6 +84,56 @@
                 }
 
                 await pool.shutdownGate.wait()
+            }
+        }
+    }
+
+    extension Pool.Bounded.Shutdown where Resource: ~Copyable {
+
+        public func begin() {
+            switch drain() {
+            case .alreadyShuttingDown:
+                return
+
+            case .drain(let slots, var resumptions):
+                resumptions.drain { $0.resume() }
+
+                for (slot, id) in slots {
+                    pool.keep(disposal: Task { [pool] in await pool.dispose(parkedAt: slot) }, at: slot, id: id)
+                }
+
+                if slots.isEmpty {
+                    let effect: Pool.Bounded<Resource>.Effect = pool._state.withLock { state in
+                        state.checkShutdownComplete()
+                    }
+                    pool.perform(effect)
+                }
+            }
+        }
+
+        private func drain() -> Drain {
+            pool._state.withLock { state in
+                guard state.lifecycle.shutdown.begin() else {
+                    return .alreadyShuttingDown
+                }
+
+                var slotsToDrain: [(Pool.Bounded<Resource>.Slot.Index, Pool.ID)] = []
+                while let slotIndex = state.popAvailable() {
+                    guard case .available(let id) = state.slots[slotIndex].state else {
+                        continue
+                    }
+
+                    state.transition(slot: slotIndex, to: .disposing(id))
+                    slotsToDrain.append((slotIndex, id))
+                }
+
+                var resumptions = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
+                state.waiters.drain { entry in
+                    resumptions.append(entry.resumption(with: .failure(.shutdown)))
+                }
+                state.metrics.waiters = 0
+
+                return .drain(slotsToDrain, resumptions: resumptions)
             }
         }
     }

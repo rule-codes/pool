@@ -61,6 +61,34 @@
 
     extension `Pool.Bounded.Loan Tests`.`Edge Case` {
         @Test(.timeLimit(.minutes(1)))
+        func `a shutdown begun without waiting destroys idle and lent resources`() async throws {
+            let pool = TestPool(capacity: 2, destroy: { _ in })
+            try await pool.fill(1)
+            try await pool.fill(2)
+            let loan = try await pool.acquire()
+
+            pool.shutdown.begin()
+            pool.shutdown.begin()
+            #expect(pool.metrics.available == 0)
+            #expect(pool.metrics.outstanding.current == 1)
+            await #expect(throws: Pool.Lifecycle.Error.shutdown) {
+                try await pool.acquire().release()
+            }
+
+            loan.release()
+            await pool.shutdown()
+            #expect(pool.metrics.closed == 2)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a shutdown begun on an empty pool is complete at once`() async throws {
+            let pool = TestPool(capacity: 1, destroy: { _ in })
+            pool.shutdown.begin()
+            #expect(pool._state.withLock { $0.lifecycle } == .closed)
+            await pool.shutdown()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
         func `a released loan that fails the check is destroyed`() async throws {
             let destroyed = Mutex(0)
             let pool = TestPool(

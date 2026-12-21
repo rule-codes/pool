@@ -41,10 +41,10 @@
 
         @Test(.timeLimit(.minutes(1)))
         func `a discarded loan has its resource destroyed`() async throws {
-            let destroyed = Mutex(0)
+            let destroyed = Atomic<Int>(0)
             let pool = TestPool(
                 capacity: 1,
-                destroy: { _ in destroyed.withLock { $0 += 1 } }
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
             )
             try await pool.fill(7)
 
@@ -54,7 +54,7 @@
             #expect(pool.metrics.outstanding.current == 0)
 
             await pool.shutdown()
-            #expect(destroyed.withLock { $0 } == 1)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
             #expect(pool.metrics.closed == 1)
         }
     }
@@ -90,11 +90,11 @@
 
         @Test(.timeLimit(.minutes(1)))
         func `a released loan that fails the check is destroyed`() async throws {
-            let destroyed = Mutex(0)
+            let destroyed = Atomic<Int>(0)
             let pool = TestPool(
                 capacity: 1,
                 check: { $0 >= 0 },
-                destroy: { _ in destroyed.withLock { $0 += 1 } }
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
             )
             try await pool.fill(7)
 
@@ -104,16 +104,16 @@
             #expect(pool.metrics.available == 0)
 
             await pool.shutdown()
-            #expect(destroyed.withLock { $0 } == 1)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
         }
 
         #if DEBUG
             @Test(.timeLimit(.minutes(1)))
             func `a loan dropped during shutdown is destroyed before shutdown returns`() async throws {
-                let destroyed = Mutex(0)
+                let destroyed = Atomic<Int>(0)
                 let pool = TestPool(
                     capacity: 1,
-                    destroy: { _ in destroyed.withLock { $0 += 1 } }
+                    destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
                 )
                 try await pool.fill(7)
                 let (queued, signal) = AsyncStream<Void>.makeStream()
@@ -131,11 +131,11 @@
                 for await _ in queued { break }
                 let shutdown = Task { await pool.shutdown() }
                 #expect(await waiter.value == .shutdown)
-                #expect(destroyed.withLock { $0 } == 0)
+                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 0)
                 loan.release()
 
                 await shutdown.value
-                #expect(destroyed.withLock { $0 } == 1)
+                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
                 #expect(pool.metrics.closed == 1)
             }
         #endif
@@ -147,6 +147,7 @@
             func `waiters get a released loan's resource in arrival order`() async throws {
                 let pool = TestPool(capacity: 1, destroy: { _ in })
                 try await pool.fill(0)
+                // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
                 let served = Mutex<[Int]>([])
                 let (queued, signal) = AsyncStream<Void>.makeStream()
                 pool.enqueue.withLock { $0 = { signal.yield() } }

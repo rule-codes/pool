@@ -55,12 +55,12 @@
 
         @Test(.timeLimit(.minutes(1)))
         func `lazy creation validates before body delivery`() async throws {
-            let destroyed = Mutex(0)
+            let destroyed = Atomic<Int>(0)
             let pool = TestPool(
                 capacity: 1,
                 check: { $0 > 0 },
                 create: { 0 },
-                destroy: { _ in destroyed.withLock { $0 += 1 } }
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
             )
 
             do throws(Either<Pool.Lifecycle.Error, Never>) {
@@ -76,7 +76,7 @@
                 }
             }
 
-            #expect(destroyed.withLock { $0 } == 1)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
             await pool.shutdown()
         }
 
@@ -164,10 +164,10 @@
 
         @Test(.timeLimit(.minutes(1)))
         func `body throw is terminal`() async throws {
-            let destroyed = Mutex(0)
+            let destroyed = Atomic<Int>(0)
             let pool = TestPool(
                 capacity: 1,
-                destroy: { _ in destroyed.withLock { $0 += 1 } }
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
             )
             try await pool.fill(1)
 
@@ -186,7 +186,7 @@
                 }
             }
 
-            #expect(destroyed.withLock { $0 } == 1)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
             await pool.shutdown()
         }
 
@@ -194,10 +194,10 @@
         func `body cancellation keeps the resource the body returned as reusable`() async throws {
             let bodyStarted = Async.Gate()
             let releaseBody = Async.Gate()
-            let destroyed = Mutex(0)
+            let destroyed = Atomic<Int>(0)
             let pool = TestPool(
                 capacity: 1,
-                destroy: { _ in destroyed.withLock { $0 += 1 } }
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
             )
             try await pool.fill(1)
 
@@ -223,7 +223,7 @@
 
             let cancellation = await task.value
             #expect(cancellation == .cancelled)
-            #expect(destroyed.withLock { $0 } == 0)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 0)
             #expect(pool.metrics.cancellations == 1)
             try #require(pool.metrics.available == 1)
             let after: Int = try await pool.acquire { .reusable($0 &+ 1) }
@@ -235,24 +235,21 @@
         func `cancellation after obtaining the resource returns it to a pool without create`()
             async throws
         {
-            let cancelNext = Mutex(false)
-            let destroyed = Mutex(0)
+            let cancelNext = Atomic<Bool>(false)
+            let destroyed = Atomic<Int>(0)
             let pool = TestPool(
                 capacity: 1,
                 check: { _ in
-                    let cancel = cancelNext.withLock { pending in
-                        defer { pending = false }
-                        return pending
-                    }
+                    let cancel = cancelNext.exchange(false, ordering: .sequentiallyConsistent)
                     if cancel {
                         unsafe withUnsafeCurrentTask { unsafe $0?.cancel() }
                     }
                     return true
                 },
-                destroy: { _ in destroyed.withLock { $0 += 1 } }
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
             )
             try await pool.fill(5)
-            cancelNext.withLock { $0 = true }
+            cancelNext.store(true, ordering: .sequentiallyConsistent)
 
             let task = Task {
                 do throws(Either<Pool.Lifecycle.Error, Never>) {
@@ -267,7 +264,7 @@
             }
 
             #expect(await task.value == .cancelled)
-            #expect(destroyed.withLock { $0 } == 0)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 0)
             let metrics = pool.metrics
             #expect(metrics.cancellations == 1)
             #expect(metrics.closed == 0)
@@ -282,11 +279,11 @@
             let started = Async.Gate()
             let allow = Async.Gate()
             let shutdownCompleted = Async.Gate()
-            let destroyed = Mutex(0)
+            let destroyed = Atomic<Int>(0)
             let pool = TestPool(
                 capacity: 1,
                 destroy: { _ in
-                    destroyed.withLock { $0 += 1 }
+                    destroyed.add(1, ordering: .sequentiallyConsistent)
                     _ = started.open()
                     await allow.wait()
                 }
@@ -313,7 +310,7 @@
             let fillError = await fill.value
             #expect(fillError == .full)
             await shutdown.value
-            #expect(destroyed.withLock { $0 } == 2)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 2)
         }
     }
 
@@ -324,18 +321,15 @@
                 let firstBody = Async.Gate()
                 let releaseFirst = Async.Gate()
                 let waiterEnqueued = Async.Gate()
-                let created = Mutex(0)
-                let destroyed = Mutex(0)
+                let created = Atomic<Int>(0)
+                let destroyed = Atomic<Int>(0)
                 let pool = TestPool(
                     capacity: 1,
                     check: { $0 < 10 },
                     create: {
-                        created.withLock { value in
-                            value += 1
-                            return value
-                        }
+                        created.add(1, ordering: .sequentiallyConsistent).newValue
                     },
-                    destroy: { _ in destroyed.withLock { $0 += 1 } }
+                    destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
                 )
 
                 let first = Task {
@@ -359,8 +353,8 @@
                 let secondValue = try await second.value
                 #expect(firstValue == 10)
                 #expect(secondValue == 2)
-                #expect(created.withLock { $0 } == 2)
-                #expect(destroyed.withLock { $0 } == 1)
+                #expect(created.load(ordering: .sequentiallyConsistent) == 2)
+                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
 
                 await pool.shutdown()
             }
@@ -370,15 +364,13 @@
                 let firstBody = Async.Gate()
                 let releaseFirst = Async.Gate()
                 let waiterEnqueued = Async.Gate()
-                let created = Mutex(0)
+                let created = Atomic<Int>(0)
                 let pool = TestPool(
                     capacity: 1,
                     create: { () throws(Pool.Lifecycle.Error) -> Int in
-                        try created.withLock { value throws(Pool.Lifecycle.Error) in
-                            value += 1
-                            guard value == 1 else { throw .creationFailed }
-                            return value
-                        }
+                        let value = created.add(1, ordering: .sequentiallyConsistent).newValue
+                        guard value == 1 else { throw .creationFailed }
+                        return value
                     },
                     destroy: { _ in }
                 )
@@ -422,11 +414,11 @@
                 let allow = Async.Gate()
                 let firstCompleted = Async.Gate()
                 let secondCompleted = Async.Gate()
-                let destroyed = Mutex(0)
+                let destroyed = Atomic<Int>(0)
                 let pool = TestPool(
                     capacity: 2,
                     destroy: { _ in
-                        destroyed.withLock { $0 += 1 }
+                        destroyed.add(1, ordering: .sequentiallyConsistent)
                         _ = started.open()
                         await allow.wait()
                     }
@@ -452,7 +444,7 @@
 
                 #expect(firstCompleted.isOpen)
                 #expect(secondCompleted.isOpen)
-                #expect(destroyed.withLock { $0 } == 2)
+                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 2)
                 #expect(pool._state.withLock { $0.lifecycle } == .closed)
             }
         }

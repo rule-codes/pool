@@ -1,23 +1,66 @@
 # pool
 
-Use this package when tasks need exclusive, temporary use of a limited number of costly resources, such as connections or handles, including `~Copyable` and non-`Sendable` ones. Start from `Pool.Bounded<Resource>`: build it without `create` to fill it yourself through `Pool.Bounded<Resource>.Fill`, or with `create` to have it create resources on demand. `Pool.Acquire<Resource>` and `Pool.Release<Resource>` only describe pool access as effects for an effect handler; this package does not handle them. For reusable fixed-size memory blocks, use the `Memory Pool` library of Memory Allocation instead.
+Use this package when tasks need exclusive, temporary use of a limited number of costly resources, such as connections or handles, including ~Copyable and non-Sendable ones.
 
-## Laws
+Class: atom.
 
-- Capacity counts every resource the pool owns: idle, lent out, being created and being destroyed.
-- A pool built without `create` never creates or replaces a resource. Every destroyed resource leaves a slot that only `fill` can occupy again, and `acquire` waits until one is available.
-- A pool built with `create` creates a resource inside `acquire`, on the acquiring task, when no idle resource exists and a slot is free. When a resource is destroyed while acquisitions are waiting, the task that caused the destruction creates the replacement and hands it to the waiter before its own `acquire` returns.
-- When `create` throws, every acquisition then waiting fails with that error, and so does the acquisition that called `create`, unless it was creating a replacement after a destruction: that `acquire` still returns normally. The slot becomes free, so a later `acquire` tries `create` again.
-- `check` runs on every resource before it enters the pool (`fill`, lazy creation), before it is lent to a body, and when a body returns it as `.reusable`. A resource that fails `check` is destroyed. Failing before the body, `acquire` destroys it and tries again with another resource; failing right after lazy creation, `acquire` fails with `.creationFailed`.
-- A released resource goes directly to the longest-waiting acquisition that is not cancelled. With no waiter it becomes idle; the most recently returned idle resource is lent next.
-- `acquire()` without a body lends the resource as a `Pool.Bounded<Resource>.Loan`, a `~Copyable` value that can be held across suspensions and moved to another task. The loan goes back exactly once: when `release()` or `discard()` consumes it, or when it is dropped. Giving back never suspends: the resource goes to the longest-waiting acquisition or becomes idle at once. After `discard()`, after a failed `check` and during shutdown, the pool destroys the resource on a task of its own, and `shutdown()` waits for it. A loan gives access to its resource only when `Resource` is `Sendable`; other resources are lent through a body.
-- `.invalid` from the body destroys the resource and still returns the body's value. `acquire` returns only after the destruction has finished.
-- A body that throws loses its resource: it is destroyed, and the error surfaces as the body's own error unless shutdown or cancellation has priority.
-- Cancellation is terminal for the acquisition, not for the resource. It is checked before acquiring, while waiting, after the resource is obtained and after the body returns, and `acquire` then fails with `.cancelled` and the body's value is lost. A resource obtained before the body runs goes back to the pool as reusable, so a pool without `create` never shrinks through cancellation; after the body returns, the resource is released as the body's disposition says.
-- Failure priority, from `Pool.Lifecycle.Precedence`: shutdown, then cancellation, then the outcome itself.
-- Every resource that `fill` does not install is destroyed before `fill` throws. A ready waiter receives a filled resource directly. `fill.batch` stops without an error at the first full pool and returns how many it installed; the resource that found the pool full is destroyed.
-- `shutdown()` destroys every idle resource and fails every waiting acquisition with `.shutdown`. Lent resources are destroyed when their body finishes, and that `acquire` fails with `.shutdown` even when the body succeeded. Resources created or filled during shutdown are destroyed. `shutdown()` returns only after every resource is destroyed; repeated and concurrent calls all return at that same point.
-- `shutdown.begin()` starts the same shutdown without waiting, so a `deinit` can call it. Every waiting acquisition fails with `.shutdown` before it returns; the pool destroys each idle resource on a task of its own, and a lent resource when it comes back. A later `shutdown()` waits for all of them.
-- A pool that still owns a resource traps on deinitialization unless `shutdown()` has completed.
-- Each `Pool.Bounded<Resource>` has its own `Pool.Scope`. Every resource it creates or receives through `fill` gets a fresh `Pool.ID` in that scope, and the ID stays with the resource while it is reused.
-- `Pool.Metrics` is a snapshot. `acquisitions` counts each time a resource is lent, including one that then fails `check`; `releases` counts each return, so the two are equal whenever nothing is lent out. `created` counts lazy creations, `fills` counts installed fills, `closed` counts destructions of resources that held a slot, `cancellations` counts acquisitions that failed with `.cancelled`, and `outstanding.peak` is the high-water mark of `outstanding.current`.
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+
+## Install
+
+- `.package(url: "https://github.com/rule-codes/pool", branch: "main")`
+- `.product(name: "Pool Bounded", package: "pool")`
+- `.product(name: "Pool", package: "pool")`
+
+## Products
+
+- `Pool Bounded` (library)
+- `Pool` (library)
+
+## Traits
+
+- `Concurrency`
+
+## Platforms
+
+- macOS 27
+- iOS 27
+- tvOS 27
+- watchOS 27
+- visionOS 27
+
+## Interface
+
+### Pool
+
+- `Pool` (enum)
+- `Pool.Acquire` (struct)
+- `Pool.Acquire.Arguments` (typealias)
+- `Pool.Acquire.Failure` (typealias)
+- `Pool.Acquire.Value` (typealias)
+- `Pool.Capacity` (struct)
+- `Pool.Error` (enum)
+- `Pool.ID` (struct)
+- `Pool.ID.RawValue` (typealias)
+- `Pool.Lifecycle` (enum)
+- `Pool.Lifecycle.Error` (enum)
+- `Pool.Lifecycle.Precedence` (enum)
+- `Pool.Lifecycle.Waiter` (enum)
+- `Pool.Metrics` (struct)
+- `Pool.Metrics.Outstanding` (struct)
+- `Pool.Release` (struct)
+- `Pool.Release.Arguments` (typealias)
+- `Pool.Release.Failure` (typealias)
+- `Pool.Release.Value` (typealias)
+- `Pool.Scope` (struct)
+- `Pool.Scope.RawValue` (typealias)
+
+### Pool_Bounded
+
+- `Pool.Bounded` (class)
+- `Pool.Bounded.Acquire` (struct)
+- `Pool.Bounded.Disposition` (enum)
+- `Pool.Bounded.Fill` (struct)
+- `Pool.Bounded.Fill.Error` (enum)
+- `Pool.Bounded.Loan` (struct)
+- `Pool.Bounded.Shutdown` (struct)

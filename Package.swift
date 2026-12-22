@@ -141,6 +141,8 @@ let package = Package(
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Fixed", package: "fixed"),
+                .product(name: "Either", package: "either"),
+                .product(name: "Ownership", package: "ownership"),
             ],
             path: "Tests/Pool Tests"
         ),

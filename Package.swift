@@ -139,11 +139,8 @@ let package = Package(
                 .target(name: "Pool"),
                 .target(name: "Pool Bounded"),
                 .product(name: "Async", package: "async"),
-                .product(name: "Async Lifecycle", package: "async"),
                 .product(name: "Async Promise", package: "async"),
-                .product(name: "Array", package: "array"),
                 .product(name: "Fixed", package: "fixed"),
-                .product(name: "Collection", package: "collection"),
             ],
             path: "Tests/Pool Tests"
         ),

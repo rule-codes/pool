@@ -13,3 +13,6 @@ extension Pool.Metrics {
         }
     }
 }
+
+extension Pool.Metrics.Outstanding: Swift.Equatable {}
+extension Pool.Metrics.Outstanding: Swift.Hashable {}

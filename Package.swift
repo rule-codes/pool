@@ -95,7 +95,6 @@ let package = Package(
             dependencies: [
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Lifecycle", package: "async"),
-                .product(name: "Async Precedence", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Effect", package: "effect"),
                 .product(name: "Ownership", package: "ownership"),
@@ -140,6 +139,8 @@ let package = Package(
                 .target(name: "Pool Bounded"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Promise", package: "async"),
+                .product(name: "Async Waiter", package: "async"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Fixed", package: "fixed"),
                 .product(name: "Either", package: "either"),
                 .product(name: "Ownership", package: "ownership"),

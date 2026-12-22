@@ -60,9 +60,7 @@
                 do throws(Fixed<Slot>.Error) {
                     slots = try Fixed<Slot>(count: Slot.Index.Count(_unchecked: capacity), initializingWith: { Slot(index: $0) })
                 } catch {
-                    preconditionFailure(
-                        "Pool.Bounded slot storage could not be sized for capacity \(capacity): \(error)"
-                    )
+                    preconditionFailure()
                 }
                 self.slots = slots
                 self.next = 0
@@ -182,9 +180,7 @@
                 default: valid = false
                 }
 
-                if !valid {
-                    assertionFailure("Invalid slot transition: \(oldState) → \(newState)")
-                }
+                assert(valid)
             }
         #endif
     }
@@ -206,9 +202,7 @@
             do throws(Stack<Pool.Bounded<Resource>.Slot.Index>.Bounded.Error) {
                 try available.push(index)
             } catch {
-                preconditionFailure(
-                    "Pool.Bounded free-list overflow: a slot index was pushed twice (\(error))"
-                )
+                preconditionFailure()
             }
         }
 
@@ -262,15 +256,6 @@
         mutating func addWaiter(_ waiter: consuming Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>) {
             waiters.enqueue(waiter)
             metrics.waiters += 1
-        }
-
-        @usableFromInline
-        mutating func popWaiter() -> Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>? {
-            guard let waiter = waiters.dequeue() else {
-                return nil
-            }
-            metrics.waiters -= 1
-            return waiter
         }
 
         @usableFromInline

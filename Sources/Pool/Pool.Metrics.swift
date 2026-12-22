@@ -34,3 +34,6 @@ extension Pool {
         }
     }
 }
+
+extension Pool.Metrics: Swift.Equatable {}
+extension Pool.Metrics: Swift.Hashable {}

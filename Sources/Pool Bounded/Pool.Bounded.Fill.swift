@@ -146,12 +146,12 @@
                 }
 
                 switch consume commitAction {
-                case .addToPool(let effect, var skipped):
-                    skipped.drain { $0.resume() }
+                case .addToPool(let effect, let skipped):
+                    pool.perform(.waiter(.batch(skipped)))
                     pool.perform(effect)
 
-                case .handOff(let resumption, var skipped):
-                    skipped.drain { $0.resume() }
+                case .handOff(let resumption, let skipped):
+                    pool.perform(.waiter(.batch(skipped)))
                     pool.perform(.waiter(.resume(resumption)))
 
                 case .dispose:

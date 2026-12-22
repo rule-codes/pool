@@ -67,12 +67,7 @@
                         )
                     )
                 } catch {
-                    preconditionFailure(
-                        """
-                        Pool.Bounded entry storage could not be sized \
-                        for capacity \(capacity.value): \(error)
-                        """
-                    )
+                    preconditionFailure()
                 }
             }
 
@@ -97,12 +92,7 @@
                         )
                     )
                 } catch {
-                    preconditionFailure(
-                        """
-                        Pool.Bounded entry storage could not be sized \
-                        for capacity \(capacity.value): \(error)
-                        """
-                    )
+                    preconditionFailure()
                 }
             }
 
@@ -115,10 +105,7 @@
                             && state.creating == 0
                             && state.disposing == 0)
                 }
-                precondition(
-                    isSafeToDeinitialize,
-                    "Pool.Bounded with live resources must complete shutdown before deinitialization"
-                )
+                precondition(isSafeToDeinitialize)
             }
         }
     }
@@ -170,7 +157,7 @@
 
                 if let slotIndex = state.popAvailable() {
                     guard case .available(let id) = state.slots[slotIndex].state else {
-                        preconditionFailure("Available ring contains non-available slot")
+                        preconditionFailure()
                     }
 
                     state.transition(slot: slotIndex, to: .out(id))
@@ -211,20 +198,20 @@
         ) async throws(Pool.Lifecycle.Error) -> (Slot.Index, Pool.ID) {
 
             guard case .lazy(let creation) = policy else {
-                preconditionFailure("createLazyResource called with non-lazy policy")
+                preconditionFailure()
             }
 
             let created: Resource
             do throws(Pool.Lifecycle.Error) {
                 created = try await creation.create()
             } catch {
-                var pending = _state.withLock { state in
+                let pending = _state.withLock { state in
                     state.transition(slot: slotIndex, to: .empty)
                     return state.fail(
                         waitersWith: state.lifecycle.shutdown.isActive ? .shutdown : error
                     )
                 }
-                pending.drain { $0.resume() }
+                perform(.waiter(.batch(pending)))
                 let effect = _state.withLock { state in state.checkShutdownComplete() }
                 perform(effect)
                 throw _state.withLock { state in
@@ -270,20 +257,20 @@
         @usableFromInline
         func replace(slot slotIndex: Slot.Index, id: Pool.ID) async {
             guard case .lazy(let creation) = policy else {
-                preconditionFailure("replace called with non-lazy policy")
+                preconditionFailure()
             }
 
             let created: Resource
             do throws(Pool.Lifecycle.Error) {
                 created = try await creation.create()
             } catch {
-                var pending = _state.withLock { state in
+                let pending = _state.withLock { state in
                     state.transition(slot: slotIndex, to: .empty)
                     return state.fail(
                         waitersWith: state.lifecycle.shutdown.isActive ? .shutdown : error
                     )
                 }
-                pending.drain { $0.resume() }
+                perform(.waiter(.batch(pending)))
                 let effect = _state.withLock { state in state.checkShutdownComplete() }
                 perform(effect)
                 return
@@ -295,14 +282,14 @@
                     state.transition(slot: slotIndex, to: .disposing(id))
                 }
                 await destructor(resource)
-                var pending = _state.withLock { state in
+                let pending = _state.withLock { state in
                     state.transition(slot: slotIndex, to: .empty)
                     state.metrics.closed += 1
                     return state.fail(
                         waitersWith: state.lifecycle.shutdown.isActive ? .shutdown : .creationFailed
                     )
                 }
-                pending.drain { $0.resume() }
+                perform(.waiter(.batch(pending)))
                 let effect = _state.withLock { state in state.checkShutdownComplete() }
                 perform(effect)
                 return
@@ -334,12 +321,12 @@
             }
 
             switch consume commit {
-            case .addToPool(let effect, var skipped):
-                skipped.drain { $0.resume() }
+            case .addToPool(let effect, let skipped):
+                perform(.waiter(.batch(skipped)))
                 perform(effect)
 
-            case .handOff(let resumption, var skipped):
-                skipped.drain { $0.resume() }
+            case .handOff(let resumption, let skipped):
+                perform(.waiter(.batch(skipped)))
                 perform(.waiter(.resume(resumption)))
 
             case .dispose:
@@ -373,7 +360,7 @@
 
                         if let slotIndex = state.popAvailable() {
                             guard case .available(let id) = state.slots[slotIndex].state else {
-                                preconditionFailure("Available ring contains non-available slot")
+                                preconditionFailure()
                             }
                             state.transition(slot: slotIndex, to: .out(id))
                             state.metrics.acquisitions += 1
@@ -480,7 +467,7 @@
                 guard case .out(let currentId) = state.slots[slotIndex].state,
                     currentId == id
                 else {
-                    preconditionFailure("Release called with mismatched slot state or ID")
+                    preconditionFailure()
                 }
 
                 state.metrics.releases += 1
@@ -518,15 +505,15 @@
             }
 
             switch consume action {
-            case .handOff(let resumption, var skipped):
-                skipped.drain { $0.resume() }
+            case .handOff(let resumption, let skipped):
+                perform(.waiter(.batch(skipped)))
 
                 perform(.waiter(.resume(resumption)))
                 return false
 
             case .returnToPool(let skipped):
-                if var skipped {
-                    skipped.drain { $0.resume() }
+                if let skipped {
+                    perform(.waiter(.batch(skipped)))
                 }
 
                 let effect: Effect = _state.withLock { state in
@@ -536,8 +523,8 @@
                 return false
 
             case .dispose(let skipped):
-                if var skipped {
-                    skipped.drain { $0.resume() }
+                if let skipped {
+                    perform(.waiter(.batch(skipped)))
                 }
                 return true
             }
@@ -592,11 +579,11 @@
         func pumpWaiters() {
 
             // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-            var pending: Array::Array<Async.Waiter.Resumption> = _state.withLock { state in
+            let pending: Array::Array<Async.Waiter.Resumption> = _state.withLock { state in
                 state.reapFlaggedWaiters()
             }
 
-            pending.drain { $0.resume() }
+            perform(.waiter(.batch(pending)))
         }
     }
 #endif

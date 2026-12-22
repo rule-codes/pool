@@ -22,3 +22,7 @@ extension Pool.Release: Effect.`Protocol` where Resource: ~Copyable {
 
     public var arguments: Pool.ID { id }
 }
+
+extension Pool.Release: Swift.Sendable where Resource: Swift.Sendable {}
+extension Pool.Release: Swift.Equatable where Resource: Swift.Equatable {}
+extension Pool.Release: Swift.Hashable where Resource: Swift.Hashable {}

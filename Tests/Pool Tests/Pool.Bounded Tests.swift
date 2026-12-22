@@ -163,6 +163,17 @@
         }
 
         @Test(.timeLimit(.minutes(1)))
+        func `an idle pool may be dropped without a shutdown`() {
+            weak var dropped: TestPool?
+            do {
+                let pool = TestPool(capacity: 1, destroy: { _ in })
+                dropped = pool
+                #expect(pool.metrics.available == 0)
+            }
+            #expect(dropped == nil)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
         func `body throw is terminal`() async throws {
             let destroyed = Atomic<Int>(0)
             let pool = TestPool(

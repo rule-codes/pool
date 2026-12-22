@@ -52,9 +52,9 @@
                 await pool.shutdownGate.wait()
                 return
 
-            case .drain(let slotsToDrain, var resumptions):
+            case .drain(let slotsToDrain, let resumptions):
 
-                resumptions.drain { $0.resume() }
+                pool.perform(.waiter(.batch(resumptions)))
 
                 for (slotIndex, _) in slotsToDrain {
 
@@ -95,8 +95,8 @@
             case .alreadyShuttingDown:
                 return
 
-            case .drain(let slots, var resumptions):
-                resumptions.drain { $0.resume() }
+            case .drain(let slots, let resumptions):
+                pool.perform(.waiter(.batch(resumptions)))
 
                 for (slot, id) in slots {
                     pool.keep(disposal: Task { [pool] in await pool.dispose(parkedAt: slot) }, at: slot, id: id)

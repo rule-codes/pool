@@ -50,13 +50,6 @@
         }
 
         @Test
-        func `Async.Lifecycle.State.isAccepting by hand`() {
-            Self.record("Async.Lifecycle.State.isAccepting", expected: 0) {
-                Benchmark.consume(Self.state.isAccepting)
-            }
-        }
-
-        @Test
         func `Pool.Lifecycle.Precedence.apply(lifecycle:waiter:outcome:) by hand`() {
             Self.record("Pool.Lifecycle.Precedence.apply(lifecycle:waiter:outcome:)", expected: 0) {
                 Benchmark.consume(

@@ -22,3 +22,7 @@ extension Pool.Acquire: Effect.`Protocol` where Resource: ~Copyable {
 
     public var arguments: Pool.Scope { scope }
 }
+
+extension Pool.Acquire: Swift.Sendable where Resource: Swift.Sendable {}
+extension Pool.Acquire: Swift.Equatable where Resource: Swift.Equatable {}
+extension Pool.Acquire: Swift.Hashable where Resource: Swift.Hashable {}

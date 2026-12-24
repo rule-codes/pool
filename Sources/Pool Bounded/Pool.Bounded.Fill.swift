@@ -54,7 +54,7 @@
                     return .notEager
                 }
 
-                guard !state.lifecycle.shutdown.isActive else {
+                guard state.lifecycle.isOpen else {
                     if state.lifecycle == .closing {
                         state.disposing += 1
                     }
@@ -122,7 +122,7 @@
                 pool.entries.underlying[entryIndex].move.in(resource)
 
                 let commitAction: Commit = pool._state.withLock { state in
-                    guard !state.lifecycle.shutdown.isActive else {
+                    guard state.lifecycle.isOpen else {
                         state.transition(slot: slotIndex, to: .disposing(id))
                         return .dispose
                     }

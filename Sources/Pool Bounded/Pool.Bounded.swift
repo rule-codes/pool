@@ -151,7 +151,7 @@
 
             let action: Acquire.Action = _state.withLock { state in
 
-                guard !state.lifecycle.shutdown.isActive else {
+                guard state.lifecycle.isOpen else {
                     return .shutdown
                 }
 
@@ -208,14 +208,14 @@
                 let pending = _state.withLock { state in
                     state.transition(slot: slotIndex, to: .empty)
                     return state.fail(
-                        waitersWith: state.lifecycle.shutdown.isActive ? .shutdown : error
+                        waitersWith: state.lifecycle.isOpen ? error : .shutdown
                     )
                 }
                 perform(.waiter(.batch(pending)))
                 let effect = _state.withLock { state in state.checkShutdownComplete() }
                 perform(effect)
                 throw _state.withLock { state in
-                    state.lifecycle.shutdown.isActive ? .shutdown : error
+                    state.lifecycle.isOpen ? error : .shutdown
                 }
             }
 
@@ -227,14 +227,14 @@
                 await destructor(resource)
                 await complete(disposalAt: slotIndex)
                 throw _state.withLock { state in
-                    state.lifecycle.shutdown.isActive ? .shutdown : .creationFailed
+                    state.lifecycle.isOpen ? .creationFailed : .shutdown
                 }
             }
 
             entries.underlying[slotIndex.retag(Entry.self)].move.in(resource)
 
             let shouldDispose = _state.withLock { state in
-                guard !state.lifecycle.shutdown.isActive else {
+                guard state.lifecycle.isOpen else {
                     state.transition(slot: slotIndex, to: .disposing(id))
                     return true
                 }
@@ -267,7 +267,7 @@
                 let pending = _state.withLock { state in
                     state.transition(slot: slotIndex, to: .empty)
                     return state.fail(
-                        waitersWith: state.lifecycle.shutdown.isActive ? .shutdown : error
+                        waitersWith: state.lifecycle.isOpen ? error : .shutdown
                     )
                 }
                 perform(.waiter(.batch(pending)))
@@ -286,7 +286,7 @@
                     state.transition(slot: slotIndex, to: .empty)
                     state.metrics.closed += 1
                     return state.fail(
-                        waitersWith: state.lifecycle.shutdown.isActive ? .shutdown : .creationFailed
+                        waitersWith: state.lifecycle.isOpen ? .creationFailed : .shutdown
                     )
                 }
                 perform(.waiter(.batch(pending)))
@@ -298,7 +298,7 @@
             entries.underlying[slotIndex.retag(Entry.self)].move.in(resource)
 
             let commit: Fill.Commit = _state.withLock { state in
-                guard !state.lifecycle.shutdown.isActive else {
+                guard state.lifecycle.isOpen else {
                     state.transition(slot: slotIndex, to: .disposing(id))
                     return .dispose
                 }
@@ -350,7 +350,7 @@
                             metadata: Waiter.Metadata()
                         )
 
-                        guard !state.lifecycle.shutdown.isActive else {
+                        guard state.lifecycle.isOpen else {
                             return waiter.resumption(with: .failure(.shutdown))
                         }
 
@@ -434,7 +434,7 @@
             }
             await dispose(parkedAt: slotIndex)
             return _state.withLock { state in
-                state.lifecycle.shutdown.isActive ? .shutdown : nil
+                state.lifecycle.isOpen ? nil : .shutdown
             }
         }
 
@@ -478,7 +478,7 @@
                 }
 
                 guard !state.waiters.isEmpty else {
-                    guard !state.lifecycle.shutdown.isActive else {
+                    guard state.lifecycle.isOpen else {
                         state.transition(slot: slotIndex, to: .disposing(id))
                         return .dispose(skipped: nil)
                     }
@@ -494,7 +494,7 @@
                     state.metrics.acquisitions += 1
                     let resumption = waiter.resumption(with: .success((slotIndex, id)))
                     return .handOff(resumption, skipped: skipped)
-                } else if state.lifecycle.shutdown.isActive {
+                } else if !state.lifecycle.isOpen {
                     state.transition(slot: slotIndex, to: .disposing(id))
                     return .dispose(skipped: skipped)
                 } else {
@@ -550,7 +550,7 @@
                 state.transition(slot: slotIndex, to: .empty)
                 state.metrics.closed += 1
 
-                guard !state.lifecycle.shutdown.isActive,
+                guard state.lifecycle.isOpen,
                     case .lazy = policy,
                     state.metrics.waiters > 0
                 else {

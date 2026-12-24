@@ -64,7 +64,7 @@
                 }
 
                 let isShutdown = pool._state.withLock { state in
-                    state.lifecycle.shutdown.isActive
+                    !state.lifecycle.isOpen
                 }
                 if isShutdown {
                     _ = await pool.release(resource, from: slotIndex, id: id, as: .invalid)

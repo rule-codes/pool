@@ -5,6 +5,9 @@
     import Testing
 
     extension Allocations {
+        // WHY: set once and never mutated; the optimizer cannot fold the counted call.
+        nonisolated(unsafe) static let state = Async.Lifecycle.State.open
+
         static func eager() -> Pool.Bounded<Swift.Int> {
             Pool.Bounded<Swift.Int>(capacity: 2, destroy: { _ in })
         }
@@ -143,6 +146,19 @@
                 } catch {}
             }
             await pool.shutdown()
+        }
+
+        @Test
+        func `Pool.Lifecycle.Precedence.apply(lifecycle:waiter:outcome:) by hand`() {
+            Self.record("Pool.Lifecycle.Precedence.apply(lifecycle:waiter:outcome:)", expected: 0) {
+                Benchmark.consume(
+                    Pool.Lifecycle.Precedence.apply(
+                        lifecycle: Self.state,
+                        waiter: .waiting,
+                        outcome: Result<Swift.Int, Pool.Lifecycle.Error>.success(42)
+                    )
+                )
+            }
         }
     }
 #endif

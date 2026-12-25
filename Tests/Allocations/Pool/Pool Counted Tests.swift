@@ -8,8 +8,6 @@
         nonisolated(unsafe) static let scope = Pool.Scope()
         // WHY: set once and never mutated; the optimizer cannot fold the counted call.
         nonisolated(unsafe) static let cardinal = Cardinal(Swift.UInt(4))
-        // WHY: set once and never mutated; the optimizer cannot fold the counted call.
-        nonisolated(unsafe) static let state = Async.Lifecycle.State.open
 
         @Test
         func `Pool.Capacity.init(_:) by hand`() {
@@ -46,19 +44,6 @@
             let release = Pool.Release<Swift.Int>(id: Pool.ID(raw: 1, scope: Self.scope))
             Self.record("Pool.Release.arguments", expected: 0) {
                 Benchmark.consume(release.arguments)
-            }
-        }
-
-        @Test
-        func `Pool.Lifecycle.Precedence.apply(lifecycle:waiter:outcome:) by hand`() {
-            Self.record("Pool.Lifecycle.Precedence.apply(lifecycle:waiter:outcome:)", expected: 0) {
-                Benchmark.consume(
-                    Pool.Lifecycle.Precedence.apply(
-                        lifecycle: Self.state,
-                        waiter: .waiting,
-                        outcome: Result<Swift.Int, Pool.Lifecycle.Error>.success(42)
-                    )
-                )
             }
         }
     }

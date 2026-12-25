@@ -22,12 +22,21 @@ let package = Package(
             name: "Pool",
             targets: ["Pool"]
         ),
+
+        .library(
+            name: "Pool Unbounded",
+            targets: ["Pool Unbounded"]
+        ),
     ],
     traits: [
         .trait(
             name: "Concurrency",
             description: "Enable asynchronous bounded resource pooling."
-        )
+        ),
+        .trait(
+            name: "Unbounded",
+            description: "Enable synchronous, unbounded lending of values."
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
@@ -132,11 +141,20 @@ let package = Package(
             ]
         ),
 
+        .target(
+            name: "Pool Unbounded",
+            dependencies: [
+                .target(name: "Pool"),
+                .product(name: "Lock", package: "lock", condition: .when(traits: ["Unbounded"])),
+            ]
+        ),
+
         .testTarget(
             name: "Pool Tests",
             dependencies: [
                 .target(name: "Pool"),
                 .target(name: "Pool Bounded"),
+                .target(name: "Pool Unbounded"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Async Waiter", package: "async"),

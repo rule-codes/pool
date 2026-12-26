@@ -144,7 +144,9 @@
     extension Pool.Bounded where Resource: ~Copyable {
 
         @usableFromInline
-        func acquireSlot() async throws(Pool.Lifecycle.Error) -> (Slot.Index, Pool.ID) {
+        func acquireSlot(
+            expiry: (@Sendable () async -> Bool)? = nil
+        ) async throws(Pool.Lifecycle.Error) -> (Slot.Index, Pool.ID) {
             guard !Task.isCancelled else {
                 throw .cancelled
             }
@@ -187,7 +189,7 @@
                 return try await createLazyResource(slotIndex: slotIndex, id: id)
 
             case .suspend:
-                return try await suspendForSlot()
+                return try await suspendForSlot(expiry: expiry)
             }
         }
 
@@ -337,8 +339,18 @@
         }
 
         @usableFromInline
-        func suspendForSlot() async throws(Pool.Lifecycle.Error) -> (Slot.Index, Pool.ID) {
+        func suspendForSlot(
+            expiry: (@Sendable () async -> Bool)? = nil
+        ) async throws(Pool.Lifecycle.Error) -> (Slot.Index, Pool.ID) {
             let flag = Async.Waiter.Flag()
+            let timer = expiry.map { expiry in
+                Task {
+                    if await expiry(), flag.timeout() {
+                        self.pumpWaiters()
+                    }
+                }
+            }
+            defer { timer?.cancel() }
 
             let outcome: Outcome = await withTaskCancellationHandler {
                 await withCheckedContinuation { continuation in
@@ -354,7 +366,7 @@
                             return waiter.resumption(with: .failure(.shutdown))
                         }
 
-                        guard !flag.isFlagged else {
+                        guard !flag.cancelled else {
                             return waiter.resumption(with: .failure(.cancelled))
                         }
 
@@ -371,6 +383,10 @@
                             let id = state.nextID(scope: scope)
                             state.transition(slot: slotIndex, to: .creating(id))
                             return waiter.resumption(with: .success((slotIndex, id)))
+                        }
+
+                        guard !flag.timedOut else {
+                            return waiter.resumption(with: .failure(.timeout))
                         }
 
                         state.addWaiter(waiter)

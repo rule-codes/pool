@@ -90,10 +90,11 @@
 
     extension Pool.Bounded.Shutdown where Resource: ~Copyable {
 
-        public func begin() {
+        @discardableResult
+        public func begin() -> Task<Void, Never> {
             switch drain() {
             case .alreadyShuttingDown:
-                return
+                break
 
             case .drain(let slots, let resumptions):
                 pool.perform(.waiter(.batch(resumptions)))
@@ -107,6 +108,12 @@
                         state.checkShutdownComplete()
                     }
                     pool.perform(effect)
+                }
+            }
+            let disposals = pool._state.withLock { state in state.disposals }
+            return Task {
+                for disposal in disposals {
+                    await disposal.value
                 }
             }
         }

@@ -35,14 +35,28 @@
             Pool.Bounded<Resource>.Loan(lease: try await lease())
         }
 
+        nonisolated(nonsending) public func callAsFunction(
+            within limit: Swift.Duration,
+            clock: some _Concurrency.Clock<Swift.Duration>
+        ) async throws(Pool.Lifecycle.Error) -> sending Pool.Bounded<Resource>.Loan {
+            Pool.Bounded<Resource>.Loan(
+                lease: try await lease(expiry: {
+                    do { try await clock.sleep(for: limit) } catch { return false }
+                    return true
+                })
+            )
+        }
+
         @usableFromInline
-        nonisolated(nonsending) func lease() async throws(Pool.Lifecycle.Error)
+        nonisolated(nonsending) func lease(
+            expiry: (@Sendable () async -> Bool)? = nil
+        ) async throws(Pool.Lifecycle.Error)
             -> sending Pool.Bounded<Resource>.Lease
         {
             while true {
                 let slot: (Pool.Bounded<Resource>.Slot.Index, Pool.ID)
                 do throws(Pool.Lifecycle.Error) {
-                    slot = try await pool.acquireSlot()
+                    slot = try await pool.acquireSlot(expiry: expiry)
                 } catch {
                     throw error == .cancelled ? pool.cancellation() : error
                 }

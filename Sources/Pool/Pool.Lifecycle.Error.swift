@@ -7,5 +7,7 @@ extension Pool.Lifecycle {
         case cancelled
 
         case creationFailed
+
+        case timeout
     }
 }

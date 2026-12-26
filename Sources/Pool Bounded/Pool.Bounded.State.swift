@@ -277,8 +277,7 @@
 
                 let outcome: Pool.Bounded<Resource>.Outcome = Pool.Lifecycle.Precedence.apply(
                     lifecycle: currentLifecycle,
-                    waiter: .cancelled,
-                    outcome: .failure(.cancelled)
+                    reason: split.reason
                 )
 
                 skipped.append(split.entry.resumption(with: outcome))
@@ -309,8 +308,7 @@
 
                 let outcome: Pool.Bounded<Resource>.Outcome = Pool.Lifecycle.Precedence.apply(
                     lifecycle: currentLifecycle,
-                    waiter: .cancelled,
-                    outcome: .failure(.cancelled)
+                    reason: split.reason
                 )
 
                 pending.append(split.entry.resumption(with: outcome))

@@ -159,8 +159,8 @@ let package = Package(
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Async Waiter", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
-                .product(name: "Fixed", package: "fixed"),
-                .product(name: "Either", package: "either"),
+                .product(name: "Fixed", package: "fixed", condition: .when(traits: ["Concurrency"])),
+                .product(name: "Either", package: "either", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Ownership", package: "ownership"),
             ],
             path: "Tests/Pool Tests"

@@ -113,7 +113,7 @@
 
             case .disposing:
                 disposing -= 1
-                slots[index].disposal = nil
+                _ = slots.modify(at: index) { $0.disposal = nil }
 
             case .empty, .available: break
             }
@@ -149,7 +149,7 @@
             default: break
             }
 
-            slots[index].state = newState
+            _ = slots.modify(at: index) { $0.state = newState }
         }
 
         #if DEBUG
@@ -221,7 +221,7 @@
             id: Pool.ID
         ) {
             guard case .disposing(let current) = slots[index].state, current == id else { return }
-            slots[index].disposal = disposal
+            _ = slots.modify(at: index) { $0.disposal = disposal }
         }
 
         @usableFromInline

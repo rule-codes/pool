@@ -13,7 +13,8 @@
         let pool = TestPool(capacity: 1, destroy: { _ in })
         pool._state.withLock { state in
             let id = state.nextID(scope: pool.scope)
-            pool.entries.underlying[0].move.in(value)
+            let entry = pool.entries.underlying[0]
+            entry.store(__unchecked: value)
             state.transition(slot: 0, to: .available(id))
             state.pushAvailable(0)
         }
@@ -251,7 +252,8 @@
                 pool.enqueue.withLock { $0 = { enqueued.bump() } }
 
                 let (slot, id) = try await pool.suspendForSlot()
-                let value = pool.entries.underlying[0].move.out
+                let entry = pool.entries.underlying[0]
+                let value = entry.take(__unchecked: ())
                 #expect(value == 20)
                 #expect(enqueued.value == 0)
                 #expect(created.value == 2)

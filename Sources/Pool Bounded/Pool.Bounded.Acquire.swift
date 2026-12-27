@@ -61,9 +61,8 @@
                     throw error == .cancelled ? pool.cancellation() : error
                 }
                 let (slotIndex, id) = slot
-                var resource = pool.entries.underlying[
-                    slotIndex.retag(Pool.Bounded<Resource>.Entry.self)
-                ].move.out
+                let entry = pool.entries.underlying[slotIndex.retag(Pool.Bounded<Resource>.Entry.self)]
+                var resource = entry.take(__unchecked: ())
 
                 if let check = pool._check, !check(&resource) {
                     if let error = await pool.release(

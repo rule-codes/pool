@@ -233,7 +233,8 @@
                 }
             }
 
-            entries.underlying[slotIndex.retag(Entry.self)].move.in(resource)
+            let entry = entries.underlying[slotIndex.retag(Entry.self)]
+            entry.store(__unchecked: resource)
 
             let shouldDispose = _state.withLock { state in
                 guard state.lifecycle.isOpen else {
@@ -247,7 +248,8 @@
             }
 
             if shouldDispose {
-                let resource = entries.underlying[slotIndex.retag(Entry.self)].move.out
+                let entry = entries.underlying[slotIndex.retag(Entry.self)]
+                let resource = entry.take(__unchecked: ())
                 await destructor(resource)
                 await complete(disposalAt: slotIndex)
                 throw .shutdown
@@ -297,7 +299,8 @@
                 return
             }
 
-            entries.underlying[slotIndex.retag(Entry.self)].move.in(resource)
+            let entry = entries.underlying[slotIndex.retag(Entry.self)]
+            entry.store(__unchecked: resource)
 
             let commit: Fill.Commit = _state.withLock { state in
                 guard state.lifecycle.isOpen else {
@@ -332,7 +335,8 @@
                 perform(.waiter(.resume(resumption)))
 
             case .dispose:
-                let resource = entries.underlying[slotIndex.retag(Entry.self)].move.out
+                let entry = entries.underlying[slotIndex.retag(Entry.self)]
+                let resource = entry.take(__unchecked: ())
                 await destructor(resource)
                 await complete(disposalAt: slotIndex)
             }
@@ -476,7 +480,8 @@
                 isReusable = false
             }
 
-            entries.underlying[slotIndex.retag(Entry.self)].move.in(resource)
+            let entry = entries.underlying[slotIndex.retag(Entry.self)]
+            entry.store(__unchecked: resource)
 
             let action: Release.Action = _state.withLock { state in
 
@@ -555,7 +560,8 @@
 
         @usableFromInline
         func dispose(parkedAt slotIndex: Slot.Index) async {
-            let resource = entries.underlying[slotIndex.retag(Entry.self)].move.out
+            let entry = entries.underlying[slotIndex.retag(Entry.self)]
+            let resource = entry.take(__unchecked: ())
             await destructor(resource)
             await complete(disposalAt: slotIndex)
         }

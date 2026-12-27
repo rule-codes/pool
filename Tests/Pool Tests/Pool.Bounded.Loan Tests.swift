@@ -187,12 +187,12 @@
             try await Task {
                 var loan = try await pool.acquire()
                 loan.resource += 1
-                handover.move.in(loan)
+                handover.store(__unchecked: loan)
             }.value
             #expect(pool.metrics.outstanding.current == 1)
 
             await Task {
-                var loan = handover.move.out
+                var loan = handover.take(__unchecked: ())
                 loan.resource *= 10
                 loan.release()
             }.value

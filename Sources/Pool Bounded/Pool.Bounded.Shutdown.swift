@@ -59,7 +59,8 @@
                 for (slotIndex, _) in slotsToDrain {
 
                     let entryIndex = slotIndex.retag(Pool.Bounded<Resource>.Entry.self)
-                    let resource = pool.entries.underlying[entryIndex].move.out
+                    let entry = pool.entries.underlying[entryIndex]
+                    let resource = entry.take(__unchecked: ())
 
                     await pool.destructor(resource)
 

@@ -119,7 +119,8 @@
                 }
 
                 let entryIndex = slotIndex.retag(Pool.Bounded<Resource>.Entry.self)
-                pool.entries.underlying[entryIndex].move.in(resource)
+                let entry = pool.entries.underlying[entryIndex]
+                entry.store(__unchecked: resource)
 
                 let commitAction: Commit = pool._state.withLock { state in
                     guard state.lifecycle.isOpen else {
@@ -156,7 +157,8 @@
 
                 case .dispose:
                     let entryIndex = slotIndex.retag(Pool.Bounded<Resource>.Entry.self)
-                    let resource = pool.entries.underlying[entryIndex].move.out
+                    let entry = pool.entries.underlying[entryIndex]
+                    let resource = entry.take(__unchecked: ())
                     await pool.destructor(resource)
                     let effect = pool._state.withLock { state in
                         state.transition(slot: slotIndex, to: .empty)

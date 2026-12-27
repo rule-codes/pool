@@ -29,14 +29,14 @@
         @Test
         func `move in stores value`() {
             let entry = Entry()
-            entry.move.in(99)
+            entry.store(__unchecked: 99)
             #expect(entry.isFull)
         }
 
         @Test
         func `move out retrieves value`() {
             let entry = Entry(42)
-            let value = entry.move.out
+            let value = entry.take(__unchecked: ())
             #expect(value == 42)
             #expect(entry.isEmpty)
         }
@@ -44,10 +44,10 @@
         @Test
         func `move in after move out works`() {
             let entry = Entry(42)
-            _ = entry.move.out
-            entry.move.in(100)
+            _ = entry.take(__unchecked: ())
+            entry.store(__unchecked: 100)
             #expect(entry.isFull)
-            #expect(entry.move.out == 100)
+            #expect(entry.take(__unchecked: ()) == 100)
         }
     }
 
@@ -57,8 +57,8 @@
             let entry = Entry()
 
             for i in 0..<10 {
-                entry.move.in(i)
-                let value = entry.move.out
+                entry.store(__unchecked: i)
+                let value = entry.take(__unchecked: ())
                 #expect(value == i)
             }
 

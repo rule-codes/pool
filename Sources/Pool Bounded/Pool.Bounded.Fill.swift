@@ -184,7 +184,7 @@
             while let resource = produce() {
                 do throws(Pool.Bounded<Resource>.Fill.Error) {
                     try await self(resource)
-                    count += .one
+                    count = count.add.saturating(.one)
                 } catch .full {
 
                     break

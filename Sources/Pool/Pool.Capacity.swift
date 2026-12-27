@@ -8,16 +8,23 @@ extension Pool {
         public let value: Cardinal
 
         public init(_ value: Cardinal) throws(Pool.Error) {
-            guard value > .zero else { throw .capacity(value) }
+            guard value > .zero, value <= Self.limit else { throw .capacity(value) }
             self.value = value
         }
     }
 }
 
+extension Pool.Capacity {
+
+    @_spi(Internal)
+    public static var limit: Cardinal { Cardinal(UInt(Int.max) / 256) }
+}
+
 extension Pool.Capacity: ExpressibleByIntegerLiteral {
 
     public init(integerLiteral value: Int) {
-        precondition(value > 0)
-        self.value = Cardinal(UInt(value))
+        let value = Cardinal(UInt(clamping: value))
+        precondition(value > .zero && value <= Self.limit)
+        self.value = value
     }
 }

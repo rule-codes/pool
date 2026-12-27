@@ -5,12 +5,7 @@
         @usableFromInline
         enum Action {
 
-            case immediate(Pool.Bounded<Resource>.Slot.Index, Pool.ID)
-
-            #if Concurrency
-
-                case create(Pool.Bounded<Resource>.Slot.Index, Pool.ID)
-            #endif
+            case create(Pool.Bounded<Resource>.Grant, Pool.Bounded<Resource>.Creation)
 
             case suspend
 

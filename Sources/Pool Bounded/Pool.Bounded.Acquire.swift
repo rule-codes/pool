@@ -3,9 +3,7 @@
     internal import Async_Lifecycle
     internal import Lock
     public import Either
-    internal import Fixed
     internal import Ownership
-    internal import Collection
 
     extension Pool.Bounded where Resource: ~Copyable {
 
@@ -27,7 +25,7 @@
         }
     }
 
-    extension Pool.Bounded.Acquire where Resource: ~Copyable {
+    extension Pool.Bounded.Acquire where Resource: Sendable & ~Copyable {
 
         nonisolated(nonsending) public func callAsFunction() async throws(Pool.Lifecycle.Error)
             -> sending Pool.Bounded<Resource>.Loan
@@ -41,11 +39,19 @@
         ) async throws(Pool.Lifecycle.Error) -> sending Pool.Bounded<Resource>.Loan {
             Pool.Bounded<Resource>.Loan(
                 lease: try await lease(expiry: {
-                    do { try await clock.sleep(for: limit) } catch { return false }
+                    var remaining = limit
+                    while remaining > .zero {
+                        let step = min(remaining, .seconds(86_400))
+                        do { try await clock.sleep(for: step) } catch { return false }
+                        remaining -= step
+                    }
                     return true
                 })
             )
         }
+    }
+
+    extension Pool.Bounded.Acquire where Resource: ~Copyable {
 
         @usableFromInline
         nonisolated(nonsending) func lease(
@@ -54,23 +60,21 @@
             -> sending Pool.Bounded<Resource>.Lease
         {
             while true {
-                let slot: (Pool.Bounded<Resource>.Slot.Index, Pool.ID)
-                do throws(Pool.Lifecycle.Error) {
-                    slot = try await pool.acquireSlot(expiry: expiry)
-                } catch {
-                    throw error == .cancelled ? pool.cancellation() : error
+                guard !Task.isCancelled else { throw pool.cancellation() }
+                let grant: Pool.Bounded<Resource>.Grant
+                if let idle = pool.lend() {
+                    grant = idle
+                } else {
+                    do throws(Pool.Lifecycle.Error) {
+                        grant = try await pool.acquireSlot(expiry: expiry)
+                    } catch {
+                        throw error == .cancelled ? pool.cancellation() : error
+                    }
                 }
-                let (slotIndex, id) = slot
-                let entry = pool.entries.underlying[slotIndex.retag(Pool.Bounded<Resource>.Entry.self)]
-                var resource = entry.take(__unchecked: ())
+                var resource = grant.take()
 
-                if let check = pool._check, !check(&resource) {
-                    if let error = await pool.release(
-                        resource,
-                        from: slotIndex,
-                        id: id,
-                        as: .invalid
-                    ) {
+                guard pool.accepts(&resource) else {
+                    if let error = await pool.release(resource, to: grant, as: .invalid) {
                         throw error
                     }
                     continue
@@ -80,27 +84,17 @@
                     !state.lifecycle.isOpen
                 }
                 if isShutdown {
-                    _ = await pool.release(resource, from: slotIndex, id: id, as: .invalid)
+                    _ = await pool.release(resource, to: grant, as: .invalid)
                     throw .shutdown
                 }
                 if Task.isCancelled {
-                    if let error = await pool.release(
-                        resource,
-                        from: slotIndex,
-                        id: id,
-                        as: .reusable
-                    ) {
+                    if let error = await pool.release(resource, to: grant, as: .reusable) {
                         throw error
                     }
                     throw pool.cancellation()
                 }
 
-                return Pool.Bounded<Resource>.Lease(
-                    resource: resource,
-                    pool: pool,
-                    slot: slotIndex,
-                    id: id
-                )
+                return Pool.Bounded<Resource>.Lease(resource: resource, pool: pool, grant: grant)
             }
         }
 
@@ -115,12 +109,13 @@
             } catch {
                 throw .left(error)
             }
+            let grant = lease.grant
 
             let disposition: Pool.Bounded<Resource>.Disposition<T>
             do throws(E) {
                 disposition = try await body(&lease.resource)
             } catch {
-                if let releaseError = await lease.settle(as: .invalid) {
+                if let releaseError = await pool.release(lease.resource, to: grant, as: .invalid) {
                     throw .left(releaseError)
                 }
                 if Task.isCancelled {
@@ -142,7 +137,7 @@
                 release = .invalid
             }
 
-            if let error = await lease.settle(as: release) {
+            if let error = await pool.release(lease.resource, to: grant, as: release) {
                 throw .left(error)
             }
             if cancelled {

@@ -5,8 +5,7 @@
     import Testing
 
     extension Allocations {
-        // WHY: set once and never mutated; the optimizer cannot fold the counted call.
-        nonisolated(unsafe) static let state = Async.Lifecycle.State.open
+        static let state = Async.Lifecycle.State.open
 
         static func eager() -> Pool.Bounded<Swift.Int> {
             Pool.Bounded<Swift.Int>(capacity: 2, destroy: { _ in })
@@ -113,6 +112,28 @@
                 do { try await pool.acquire().release() } catch {}
             }
             await pool.shutdown()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `Pool.Bounded.Acquire.callAsFunction(within:clock:) by hand`() async {
+            let pool = Self.eager()
+            do { try await pool.fill(7) } catch {}
+            do { try await pool.acquire(within: .seconds(1), clock: ContinuousClock()).release() } catch {}
+            // CEILING: one for the closure that holds the limit and the clock.
+            Self.record("Pool.Bounded.Acquire.callAsFunction(within:clock:)", expected: 1) {
+                do { try await pool.acquire(within: .seconds(1), clock: ContinuousClock()).release() } catch {}
+            }
+            await pool.shutdown()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `Pool.Bounded.Shutdown.begin() by hand`() {
+            Self.eager().shutdown.begin()
+            let pool = Self.eager()
+            // CEILING: the task that ends once the idle resources are destroyed, and what the runtime makes to start it.
+            Self.record("Pool.Bounded.Shutdown.begin()", expected: 15) {
+                Benchmark.consume(pool.shutdown.begin())
+            }
         }
 
         @Test(.timeLimit(.minutes(1)))

@@ -7,7 +7,6 @@
     internal import Space
     public import Index
     internal import Ownership
-    internal import Collection
 
     internal import Synchronization
     internal import Buffer
@@ -17,7 +16,6 @@
     internal import Buffer_Sharing
     internal import Storage
     internal import Store
-    internal import Fixed
 
     extension Pool.Bounded where Resource: ~Copyable {
 
@@ -48,126 +46,35 @@
         {
 
             let action: Action = pool._state.withLock { state in
-
-                guard case .eager = pool.policy else {
-                    state.disposing += 1
-                    return .notEager
+                let refusal: Pool.Bounded<Resource>.Fill.Error
+                if case .lazy = pool.policy {
+                    refusal = .notEager
+                } else if !state.lifecycle.isOpen {
+                    refusal = .shutdown
+                } else if let grant = state.reserve(scope: pool.scope) {
+                    return .install(grant)
+                } else {
+                    refusal = .full
                 }
-
-                guard state.lifecycle.isOpen else {
-                    if state.lifecycle == .closing {
-                        state.disposing += 1
-                    }
-                    return .shutdown
-                }
-
-                guard let slotIndex = state.findEmptySlot() else {
-                    state.disposing += 1
-                    return .full
-                }
-
-                let id = state.nextID(scope: pool.scope)
-                state.transition(slot: slotIndex, to: .creating(id))
-                return .install(slotIndex, id)
+                state.disposing += 1
+                return .refuse(refusal)
             }
 
             switch action {
-            case .notEager:
+            case .refuse(let error):
                 await pool.destructor(resource)
-                let effect = pool._state.withLock { state in
-                    state.disposing -= 1
-                    return state.checkShutdownComplete()
-                }
-                pool.perform(effect)
-                throw .notEager
+                pool._state.withLock { state in state.disposing -= 1 }
+                pool.finish()
+                throw error
 
-            case .shutdown:
-                await pool.destructor(resource)
-                let effect = pool._state.withLock { state in
-                    if state.lifecycle == .closing {
-                        state.disposing -= 1
-                    }
-                    return state.checkShutdownComplete()
-                }
-                pool.perform(effect)
-                throw .shutdown
-
-            case .full:
-                await pool.destructor(resource)
-                let effect = pool._state.withLock { state in
-                    state.disposing -= 1
-                    return state.checkShutdownComplete()
-                }
-                pool.perform(effect)
-                throw .full
-
-            case .install(let slotIndex, let id):
+            case .install(let grant):
                 var resource = resource
-
-                if let check = pool._check, !check(&resource) {
-                    pool._state.withLock { state in
-                        state.transition(slot: slotIndex, to: .disposing(id))
-                    }
-                    await pool.destructor(resource)
-                    let effect = pool._state.withLock { state in
-                        state.transition(slot: slotIndex, to: .empty)
-                        state.metrics.closed += 1
-                        return state.checkShutdownComplete()
-                    }
-                    pool.perform(effect)
+                guard pool.accepts(&resource) else {
+                    await pool.reject(resource, for: grant)
+                    await pool.complete(disposalOf: grant)
                     throw .invalid
                 }
-
-                let entryIndex = slotIndex.retag(Pool.Bounded<Resource>.Entry.self)
-                let entry = pool.entries.underlying[entryIndex]
-                entry.store(__unchecked: resource)
-
-                let commitAction: Commit = pool._state.withLock { state in
-                    guard state.lifecycle.isOpen else {
-                        state.transition(slot: slotIndex, to: .disposing(id))
-                        return .dispose
-                    }
-
-                    state.transition(slot: slotIndex, to: .available(id))
-                    state.metrics.fills += 1
-
-                    var skipped = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
-
-                    guard let waiter = state.dequeueEligibleWaiter(skipped: &skipped) else {
-
-                        state.pushAvailable(slotIndex)
-                        let effect = state.checkShutdownComplete()
-                        return .addToPool(effect: effect, skipped: skipped)
-                    }
-
-                    state.transition(slot: slotIndex, to: .out(id))
-                    state.metrics.acquisitions += 1
-                    let resumption = waiter.resumption(with: .success((slotIndex, id)))
-                    return .handOff(resumption, skipped: skipped)
-                }
-
-                switch consume commitAction {
-                case .addToPool(let effect, let skipped):
-                    pool.perform(.waiter(.batch(skipped)))
-                    pool.perform(effect)
-
-                case .handOff(let resumption, let skipped):
-                    pool.perform(.waiter(.batch(skipped)))
-                    pool.perform(.waiter(.resume(resumption)))
-
-                case .dispose:
-                    let entryIndex = slotIndex.retag(Pool.Bounded<Resource>.Entry.self)
-                    let entry = pool.entries.underlying[entryIndex]
-                    let resource = entry.take(__unchecked: ())
-                    await pool.destructor(resource)
-                    let effect = pool._state.withLock { state in
-                        state.transition(slot: slotIndex, to: .empty)
-                        state.metrics.closed += 1
-                        return state.checkShutdownComplete()
-                    }
-                    pool.perform(effect)
-                    throw .shutdown
-                }
+                guard await pool.place(resource, in: grant) else { throw .shutdown }
             }
         }
     }

@@ -43,6 +43,18 @@
             await pool.shutdown()
         }
 
+        @Test(.timeLimit(.minutes(1)))
+        func `an idle resource is lent before another is created`() async {
+            let pool = TestPool(capacity: 2, create: { 1 }, destroy: { _ in })
+
+            #expect(await failure(acquiringFrom: pool) == nil)
+            #expect(await failure(acquiringFrom: pool) == nil)
+
+            #expect(pool.metrics.created == 1)
+            #expect(pool.metrics.acquisitions == 2)
+            await pool.shutdown()
+        }
+
         #if DEBUG
             @Test(.timeLimit(.minutes(1)))
             func `a replacement the check rejects fails the queued acquisition`() async throws {

@@ -4,12 +4,12 @@
     public import Async_Lifecycle
     internal import Async_Promise
     public import Async_Waiter
-    public import Buffer_Linear
+    internal import Buffer_Linear
     import Buffer
     internal import Buffer_Ring
     internal import Memory
     internal import Buffer_Sharing
-    public import Storage
+    internal import Storage
     import Store
     internal import Space
     public import Fixed
@@ -26,7 +26,7 @@
         struct State: ~Copyable {
 
             @usableFromInline
-            var available: Stack<Slot.Index>.Bounded
+            var idle: Stack<Grant>
 
             @usableFromInline
             var waiters: Async.Waiter.Queue.Unbounded<Outcome, Waiter.Metadata>
@@ -44,9 +44,6 @@
             var metrics: Pool.Metrics
 
             @usableFromInline
-            var outstanding: Int
-
-            @usableFromInline
             var creating: Int
 
             @usableFromInline
@@ -54,11 +51,11 @@
 
             @usableFromInline
             init(capacity: Cardinal) {
-                self.available = Stack<Slot.Index>.Bounded(capacity: Index<Slot.Index>.Count(_unchecked: capacity))
+                self.idle = Stack<Grant>(minimumCapacity: Index<Grant>.Count(_unchecked: capacity))
                 self.waiters = Async.Waiter.Queue.Unbounded()
                 let slots: Fixed<Slot>
                 do throws(Fixed<Slot>.Error) {
-                    slots = try Fixed<Slot>(count: Slot.Index.Count(_unchecked: capacity), initializingWith: { Slot(index: $0) })
+                    slots = try Fixed<Slot>(count: Slot.Index.Count(_unchecked: capacity), initializingWith: { _ in Slot() })
                 } catch {
                     preconditionFailure()
                 }
@@ -66,7 +63,6 @@
                 self.next = 0
                 self.lifecycle = .open
                 self.metrics = Pool.Metrics()
-                self.outstanding = 0
                 self.creating = 0
                 self.disposing = 0
             }
@@ -75,16 +71,13 @@
 
     extension Pool.Bounded.State where Resource: ~Copyable {
 
-        @usableFromInline
         var isShutdownComplete: Bool {
             lifecycle == .closing
-                && outstanding == 0
+                && metrics.outstanding.current == 0
                 && creating == 0
                 && disposing == 0
-                && waiters.isEmpty
         }
 
-        @usableFromInline
         mutating func checkShutdownComplete() -> Pool.Bounded<Resource>.Effect {
             if isShutdownComplete {
                 _ = lifecycle.shutdown.complete()
@@ -96,140 +89,107 @@
 
     extension Pool.Bounded.State where Resource: ~Copyable {
 
-        @usableFromInline
         mutating func transition(
             slot index: Pool.Bounded<Resource>.Slot.Index,
-            to newState: Pool.Bounded<Resource>.Slot.State
+            to new: Pool.Bounded<Resource>.Slot.State
         ) {
-            let oldState = slots[index].state
-
-            #if DEBUG
-                assertValidTransition(from: oldState, to: newState)
-            #endif
-
-            switch oldState {
-            case .out: outstanding -= 1
+            switch slots.modify(at: index, { $0.move(to: new) }) {
+            case .empty, nil: break
             case .creating: creating -= 1
+            case .available: metrics.available -= 1
+            case .out: metrics.outstanding.current -= 1
 
             case .disposing:
                 disposing -= 1
-                _ = slots.modify(at: index) { $0.disposal = nil }
-
-            case .empty, .available: break
+                metrics.closed += 1
             }
 
-            switch newState {
-            case .out: outstanding += 1
+            switch new {
+            case .empty: break
             case .creating: creating += 1
-            case .disposing: disposing += 1
-            case .empty, .available: break
-            }
+            case .available: metrics.available += 1
 
-            switch (oldState, newState) {
-            case (.available, .out), (.creating, .out):
+            case .out:
                 metrics.outstanding.current += 1
-                metrics.outstanding.peak = max(
-                    metrics.outstanding.peak,
-                    metrics.outstanding.current
-                )
+                metrics.outstanding.peak = max(metrics.outstanding.peak, metrics.outstanding.current)
 
-            case (.out, .available), (.out, .disposing):
-                metrics.outstanding.current -= 1
-
-            default: break
+            case .disposing: disposing += 1
             }
+        }
+    }
 
-            switch (oldState, newState) {
-            case (.empty, .available), (.creating, .available), (.out, .available):
-                metrics.available += 1
+    extension Pool.Bounded.State where Resource: ~Copyable {
 
-            case (.available, .out), (.available, .disposing):
-                metrics.available -= 1
-
-            default: break
-            }
-
-            _ = slots.modify(at: index) { $0.state = newState }
+        mutating func lend() -> Pool.Bounded<Resource>.Grant? {
+            guard let grant = idle.pop() else { return nil }
+            lend(grant)
+            return grant
         }
 
-        #if DEBUG
-            @usableFromInline
-            func assertValidTransition(
-                from oldState: Pool.Bounded<Resource>.Slot.State,
-                to newState: Pool.Bounded<Resource>.Slot.State
-            ) {
-                let valid: Bool
-                switch (oldState, newState) {
+        mutating func lend(_ grant: Pool.Bounded<Resource>.Grant) {
+            transition(slot: grant.slot, to: .out(grant.id))
+            metrics.acquisitions += 1
+        }
 
-                case (.empty, .creating): valid = true
-                case (.empty, .available): valid = true
-
-                case (.creating(let old), .available(let new)) where old == new: valid = true
-                case (.creating(let old), .out(let new)) where old == new: valid = true
-                case (.creating, .empty): valid = true
-                case (.creating(let old), .disposing(let new)) where old == new: valid = true
-
-                case (.available(let old), .out(let new)) where old == new: valid = true
-                case (.available(let old), .disposing(let new)) where old == new: valid = true
-
-                case (.out(let old), .available(let new)) where old == new: valid = true
-                case (.out(let old), .disposing(let new)) where old == new: valid = true
-
-                case (.disposing, .empty): valid = true
-
-                default: valid = false
+        mutating func reserve(scope: Pool.Scope) -> Pool.Bounded<Resource>.Grant? {
+            var position = slots.startIndex
+            while let slot = slots.element(at: position) {
+                if case .empty = slot.state {
+                    let id = Pool.ID(raw: next, scope: scope)
+                    next += 1
+                    transition(slot: position, to: .creating(id))
+                    return Pool.Bounded<Resource>.Grant(slot: position, id: id, entry: slot.entry)
                 }
-
-                assert(valid)
+                position = slots.index(after: position)
             }
-        #endif
-    }
-
-    extension Pool.Bounded.State where Resource: ~Copyable {
-
-        @usableFromInline
-        mutating func nextID(scope: Pool.Scope) -> Pool.ID {
-            let id = Pool.ID(raw: next, scope: scope)
-            next += 1
-            return id
+            return nil
         }
-    }
 
-    extension Pool.Bounded.State where Resource: ~Copyable {
-
-        @inlinable
-        mutating func pushAvailable(_ index: Pool.Bounded<Resource>.Slot.Index) {
-            do throws(Stack<Pool.Bounded<Resource>.Slot.Index>.Bounded.Error) {
-                try available.push(index)
-            } catch {
-                preconditionFailure()
+        mutating func offer(_ grant: Pool.Bounded<Resource>.Grant) -> Pool.Bounded<Resource>.Offer {
+            guard lifecycle.isOpen else {
+                transition(slot: grant.slot, to: .disposing(grant.id))
+                return .dispose
             }
+            guard !waiters.isEmpty else {
+                settle(grant)
+                return .idle(skipped: nil)
+            }
+            var skipped = Pool.Bounded<Resource>.Pending(initialCapacity: 0)
+            guard let waiter = dequeue(skipped: &skipped) else {
+                settle(grant)
+                return .idle(skipped: skipped)
+            }
+            lend(grant)
+            return .handOff(waiter.resumption(with: .success(grant)), skipped: skipped)
         }
 
-        @inlinable
-        mutating func popAvailable() -> Pool.Bounded<Resource>.Slot.Index? {
-            available.pop()
+        private mutating func settle(_ grant: Pool.Bounded<Resource>.Grant) {
+            transition(slot: grant.slot, to: .available(grant.id))
+            idle.push(grant)
+        }
+
+        mutating func drain() -> [Pool.Bounded<Resource>.Grant] {
+            var grants: [Pool.Bounded<Resource>.Grant] = []
+            grants.reserveCapacity(metrics.available)
+            while let grant = idle.pop() {
+                transition(slot: grant.slot, to: .disposing(grant.id))
+                grants.append(grant)
+            }
+            return grants
         }
     }
 
     extension Pool.Bounded.State where Resource: ~Copyable {
 
-        @usableFromInline
-        mutating func keep(
-            disposal: Task<Void, Never>,
-            at index: Pool.Bounded<Resource>.Slot.Index,
-            id: Pool.ID
-        ) {
-            guard case .disposing(let current) = slots[index].state, current == id else { return }
-            _ = slots.modify(at: index) { $0.disposal = disposal }
+        mutating func keep(_ disposal: Task<Void, Never>, of grant: Pool.Bounded<Resource>.Grant) {
+            _ = slots.modify(at: grant.slot) { $0.keep(disposal, for: grant.id) }
         }
 
-        @usableFromInline
         var disposals: [Task<Void, Never>] {
             var tasks: [Task<Void, Never>] = []
             var position = slots.startIndex
-            while position < slots.endIndex {
-                if let disposal = slots[position].disposal { tasks.append(disposal) }
+            while let slot = slots.element(at: position) {
+                if let disposal = slot.disposal { tasks.append(disposal) }
                 position = slots.index(after: position)
             }
             return tasks
@@ -238,100 +198,50 @@
 
     extension Pool.Bounded.State where Resource: ~Copyable {
 
-        @usableFromInline
-        func findEmptySlot() -> Pool.Bounded<Resource>.Slot.Index? {
-            var position = slots.startIndex
-            while position < slots.endIndex {
-                let slot = slots[position]
-                if case .empty = slot.state { return slot.index }
-                position = slots.index(after: position)
-            }
-            return nil
-        }
-    }
+        private typealias Flagged = Async.Waiter.Queue.Flagged<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>
 
-    extension Pool.Bounded.State where Resource: ~Copyable {
-
-        @usableFromInline
-        mutating func addWaiter(_ waiter: consuming Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>) {
+        mutating func enqueue(
+            _ waiter: consuming Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>
+        ) {
             waiters.enqueue(waiter)
-            metrics.waiters += 1
         }
 
-        @usableFromInline
-        mutating func dequeueEligibleWaiter(
-
-            // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-            skipped: inout Array::Array<Async.Waiter.Resumption>
+        mutating func dequeue(
+            skipped: inout Pool.Bounded<Resource>.Pending
         ) -> Async.Waiter.Entry<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>? {
-
-            var flagged = Async.Waiter.Queue.Drain<Async.Waiter.Queue.Flagged<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>>()
+            var flagged = Async.Waiter.Queue.Drain<Flagged>()
             let entry = waiters.pop(flagged: &flagged)
-
-            let currentLifecycle = lifecycle
-            var removedCount = entry != nil ? 1 : 0
-            flagged.drain { flaggedEntry in
-                removedCount += 1
-
-                let split = flaggedEntry.split()
-
-                let outcome: Pool.Bounded<Resource>.Outcome = Pool.Lifecycle.Precedence.apply(
-                    lifecycle: currentLifecycle,
-                    reason: split.reason
-                )
-
-                skipped.append(split.entry.resumption(with: outcome))
-            }
-
-            metrics.waiters -= removedCount
-
+            resolve(&flagged, into: &skipped)
             return entry
         }
 
-        @usableFromInline
-
-        // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-        mutating func reapFlaggedWaiters() -> Array::Array<Async.Waiter.Resumption> {
-
-            var pending = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
-
-            let currentLifecycle = lifecycle
-
-            var flagged = Async.Waiter.Queue.Drain<Async.Waiter.Queue.Flagged<Pool.Bounded<Resource>.Outcome, Pool.Bounded<Resource>.Waiter.Metadata>>()
+        mutating func reap() -> Pool.Bounded<Resource>.Pending {
+            var pending = Pool.Bounded<Resource>.Pending(initialCapacity: 0)
+            var flagged = Async.Waiter.Queue.Drain<Flagged>()
             waiters.reap(into: &flagged)
-
-            var reapedCount = 0
-            flagged.drain { flaggedEntry in
-                reapedCount += 1
-
-                let split = flaggedEntry.split()
-
-                let outcome: Pool.Bounded<Resource>.Outcome = Pool.Lifecycle.Precedence.apply(
-                    lifecycle: currentLifecycle,
-                    reason: split.reason
-                )
-
-                pending.append(split.entry.resumption(with: outcome))
-            }
-
-            metrics.waiters -= reapedCount
-
+            resolve(&flagged, into: &pending)
             return pending
         }
 
-        @usableFromInline
+        private func resolve(
+            _ flagged: inout Async.Waiter.Queue.Drain<Flagged>,
+            into pending: inout Pool.Bounded<Resource>.Pending
+        ) {
+            let lifecycle = lifecycle
+            flagged.drain { waiter in
+                pending.append(
+                    waiter.resumption { reason in
+                        Pool.Lifecycle.Precedence.apply(lifecycle: lifecycle, reason: reason)
+                    }
+                )
+            }
+        }
 
-        mutating func fail(
-            waitersWith error: Pool.Lifecycle.Error
-                // swiftlint:disable:next syntactic_sugar - rule-codes' Array_Primitive::Array, not Swift.Array: `[T]` would change the type
-        ) -> Array::Array<Async.Waiter.Resumption> {
-
-            var pending = Array::Array<Async.Waiter.Resumption>(initialCapacity: 0)
-
-            while let waiter = dequeueEligibleWaiter(skipped: &pending) {
+        mutating func fail(waitersWith error: Pool.Lifecycle.Error) -> Pool.Bounded<Resource>.Pending {
+            var pending = Pool.Bounded<Resource>.Pending(initialCapacity: 0)
+            while let waiter = dequeue(skipped: &pending) {
                 pending.append(waiter.resumption(with: .failure(error)))
             }
-
             return pending
         }
     }

@@ -33,7 +33,7 @@
                 await withCheckedContinuation { continuation in
                     pool._state.withLock { state in
                         let flag = Async.Waiter.Flag()
-                        state.addWaiter(
+                        state.enqueue(
                             Async.Waiter.Entry<TestPool.Outcome, TestPool.Waiter.Metadata>(
                                 continuation: Async.Continuation(continuation),
                                 flag: flag,
@@ -57,6 +57,47 @@
             #expect(held == 5)
             #expect(pool.metrics.waiters == 0)
             #expect(pool.metrics.available == 1)
+            await pool.shutdown()
+        }
+
+        private func wait(in pool: TestPool, cancelled: Bool, then queued: Async.Gate) async -> TestPool.Outcome {
+            await withCheckedContinuation { continuation in
+                pool._state.withLock { state in
+                    let flag = Async.Waiter.Flag()
+                    state.enqueue(
+                        Async.Waiter.Entry<TestPool.Outcome, TestPool.Waiter.Metadata>(
+                            continuation: Async.Continuation(continuation),
+                            flag: flag,
+                            metadata: TestPool.Waiter.Metadata()
+                        )
+                    )
+                    if cancelled { _ = flag.cancel() }
+                }
+                _ = queued.open()
+            }
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a filled resource passes a cancelled waiter and goes to the next`() async throws {
+            let pool = TestPool(capacity: 1, destroy: { _ in })
+            let firstQueued = Async.Gate()
+            let secondQueued = Async.Gate()
+            let first = Task { await wait(in: pool, cancelled: true, then: firstQueued) }
+            await firstQueued.wait()
+            let second = Task { await wait(in: pool, cancelled: false, then: secondQueued) }
+            await secondQueued.wait()
+
+            try await pool.fill(5)
+
+            guard case .failure(.cancelled) = await first.value else {
+                Issue.record("Expected the first waiter to be told it was cancelled")
+                return
+            }
+            let grant = try await second.value.get()
+            let value = grant.take()
+            #expect(value == 5)
+            #expect(pool.metrics.waiters == 0)
+            #expect(await pool.release(value, to: grant, as: .reusable) == nil)
             await pool.shutdown()
         }
     }

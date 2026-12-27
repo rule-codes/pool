@@ -18,7 +18,7 @@
 
             case resume(Async.Waiter.Resumption)
 
-            case batch(Array::Array<Async.Waiter.Resumption>)
+            case batch(Pool.Bounded<Resource>.Pending)
         }
     }
 #endif

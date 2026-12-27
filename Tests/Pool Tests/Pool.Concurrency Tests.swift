@@ -1,6 +1,5 @@
 #if Concurrency
     import Either
-    import Fixed
     import Synchronization
     import Testing
 
@@ -9,15 +8,9 @@
 
     private typealias TestPool = Pool.Bounded<Int>
 
-    private func makePrefilled(_ value: Int) -> TestPool {
+    private func makePrefilled(_ value: Int) async throws -> TestPool {
         let pool = TestPool(capacity: 1, destroy: { _ in })
-        pool._state.withLock { state in
-            let id = state.nextID(scope: pool.scope)
-            let entry = pool.entries.underlying[0]
-            entry.store(__unchecked: value)
-            state.transition(slot: 0, to: .available(id))
-            state.pushAvailable(0)
-        }
+        try await pool.fill(value)
         return pool
     }
 
@@ -63,7 +56,7 @@
         extension `Pool.Bounded Tests` {
             @Test(.timeLimit(.minutes(1)), arguments: [8, 24])
             func `capacity-1 hand-off chain: every waiter resumes exactly once`(width: Int) async throws {
-                let pool = makePrefilled(7)
+                let pool = try await makePrefilled(7)
                 let bodies = Counter()
                 let queued = Counter()
                 pool.enqueue.withLock { $0 = { queued.bump() } }
@@ -100,7 +93,7 @@
 
             @Test(.timeLimit(.minutes(1)))
             func `cancellation races resumption without losing the resource`() async throws {
-                let pool = makePrefilled(3)
+                let pool = try await makePrefilled(3)
                 let release = Counter()
                 let occupantRunning = Counter()
                 let occupant = Task {
@@ -154,7 +147,7 @@
             func `shutdown drains every pending waiter and completes after the holder releases`()
                 async throws
             {
-                let pool = makePrefilled(5)
+                let pool = try await makePrefilled(5)
                 let release = Counter()
                 let occupantRunning = Counter()
                 let occupant = Task {
@@ -251,13 +244,12 @@
                 let enqueued = Counter()
                 pool.enqueue.withLock { $0 = { enqueued.bump() } }
 
-                let (slot, id) = try await pool.suspendForSlot()
-                let entry = pool.entries.underlying[0]
-                let value = entry.take(__unchecked: ())
+                let grant = try await pool.suspendForSlot()
+                let value = grant.take()
                 #expect(value == 20)
                 #expect(enqueued.value == 0)
                 #expect(created.value == 2)
-                _ = await pool.release(value, from: slot, id: id, as: .reusable)
+                _ = await pool.release(value, to: grant, as: .reusable)
 
                 let metrics = pool.metrics
                 #expect(metrics.acquisitions == 2)

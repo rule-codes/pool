@@ -12,49 +12,31 @@
             let pool: Pool.Bounded<Resource>
 
             @usableFromInline
-            let slot: Slot.Index
-
-            @usableFromInline
-            let id: Pool.ID
+            let grant: Grant
 
             @usableFromInline
             init(
                 resource: consuming sending Resource,
                 pool: Pool.Bounded<Resource>,
-                slot: Slot.Index,
-                id: Pool.ID
+                grant: Grant
             ) {
                 self.resource = resource
                 self.pool = pool
-                self.slot = slot
-                self.id = id
+                self.grant = grant
             }
         }
     }
 
     extension Pool.Bounded.Lease: Sendable where Resource: Sendable & ~Copyable {}
 
-    extension Pool.Bounded.Lease where Resource: ~Copyable {
+    extension Pool.Bounded.Lease where Resource: Sendable & ~Copyable {
 
         @usableFromInline
         consuming func give(as disposition: Pool.Bounded<Resource>.Release.Disposition) {
             let pool = pool
-            let slot = slot
-            let id = id
-            // SAFETY: the lease owned the resource alone, so nothing else refers to it when it leaves.
-            nonisolated(unsafe) let resource = resource
-            guard unsafe pool.give(resource, from: slot, id: id, as: disposition) else { return }
-            pool.keep(disposal: Task { await pool.dispose(parkedAt: slot) }, at: slot, id: id)
-        }
-
-        @usableFromInline
-        nonisolated(nonsending) consuming func settle(
-            as disposition: Pool.Bounded<Resource>.Release.Disposition
-        ) async -> Pool.Lifecycle.Error? {
-            let pool = pool
-            // SAFETY: the lease owned the resource alone, so nothing else refers to it when it leaves.
-            nonisolated(unsafe) let resource = resource
-            return unsafe await pool.release(resource, from: slot, id: id, as: disposition)
+            let grant = grant
+            guard pool.give(resource, to: grant, as: disposition) else { return }
+            pool.keep(disposal: Task { await pool.dispose(grant) }, of: grant)
         }
     }
 #endif

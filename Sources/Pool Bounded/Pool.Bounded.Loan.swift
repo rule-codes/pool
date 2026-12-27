@@ -1,8 +1,8 @@
 #if Concurrency
 
-    extension Pool.Bounded where Resource: ~Copyable {
+    extension Pool.Bounded where Resource: Sendable & ~Copyable {
 
-        public struct Loan: ~Copyable {
+        public struct Loan: ~Copyable, Sendable {
 
             @usableFromInline
             var lease: Lease
@@ -22,8 +22,6 @@
         }
     }
 
-    extension Pool.Bounded.Loan: Sendable where Resource: Sendable & ~Copyable {}
-
     extension Pool.Bounded.Loan where Resource: Sendable & ~Copyable {
 
         public var resource: Resource {
@@ -32,7 +30,7 @@
         }
     }
 
-    extension Pool.Bounded.Loan where Resource: ~Copyable {
+    extension Pool.Bounded.Loan where Resource: Sendable & ~Copyable {
 
         public consuming func release() {}
 

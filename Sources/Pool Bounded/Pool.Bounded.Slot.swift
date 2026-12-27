@@ -1,4 +1,5 @@
 #if Concurrency
+    internal import Ownership
     public import Space
 
     extension Pool.Bounded where Resource: ~Copyable {
@@ -6,26 +7,37 @@
         @usableFromInline
         struct Slot {
 
-            @usableFromInline
-            let index: Index
+            let entry = Entry()
 
             @usableFromInline
-            var state: State
+            private(set) var state = State.empty
 
             @usableFromInline
-            var disposal: Task<Void, Never>?
+            private(set) var disposal: Task<Void, Never>?
 
             @usableFromInline
-            init(index: Index) {
-                self.index = index
-                self.state = .empty
-                self.disposal = nil
-            }
+            init() {}
         }
     }
+
     extension Pool.Bounded.Slot where Resource: ~Copyable {
 
         @usableFromInline
         typealias Index = Tagged<Self, Ordinal>
+    }
+
+    extension Pool.Bounded.Slot where Resource: ~Copyable {
+
+        mutating func move(to new: State) -> State {
+            let old = state
+            state = new
+            disposal = nil
+            return old
+        }
+
+        mutating func keep(_ task: Task<Void, Never>, for id: Pool.ID) {
+            guard case .disposing(let current) = state, current == id else { return }
+            disposal = task
+        }
     }
 #endif

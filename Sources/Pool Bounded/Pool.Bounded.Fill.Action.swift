@@ -5,13 +5,9 @@
         @usableFromInline
         enum Action {
 
-            case notEager
+            case refuse(Pool.Bounded<Resource>.Fill.Error)
 
-            case shutdown
-
-            case full
-
-            case install(Pool.Bounded<Resource>.Slot.Index, Pool.ID)
+            case install(Pool.Bounded<Resource>.Grant)
         }
     }
 #endif

@@ -4,10 +4,8 @@
     import Testing
 
     extension Allocations {
-        // WHY: set once and never mutated; the optimizer cannot fold the counted call.
-        nonisolated(unsafe) static let scope = Pool.Scope()
-        // WHY: set once and never mutated; the optimizer cannot fold the counted call.
-        nonisolated(unsafe) static let cardinal = Cardinal(Swift.UInt(4))
+        static let scope = Pool.Scope()
+        static let cardinal = Cardinal(Swift.UInt(4))
 
         @Test
         func `Pool.Capacity.init(_:) by hand`() {

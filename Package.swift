@@ -94,7 +94,6 @@ let package = Package(
             url: "https://github.com/rule-codes/either",
             branch: "main"
         ),
-        .package(url: "https://github.com/rule-codes/collection", branch: "main", traits: ["TaggedCollection"]),
         .package(url: "https://github.com/rule-codes/store", branch: "main"),
     ],
     targets: [
@@ -134,7 +133,6 @@ let package = Package(
                 .product(name: "Space", package: "space", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Ownership", package: "ownership", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Either", package: "either", condition: .when(traits: ["Concurrency"])),
-                .product(name: "Collection", package: "collection", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Buffer Ring", package: "buffer", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Storage", package: "storage", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Store", package: "store", condition: .when(traits: ["Concurrency"])),
@@ -159,7 +157,6 @@ let package = Package(
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Async Waiter", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
-                .product(name: "Fixed", package: "fixed", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Either", package: "either", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Ownership", package: "ownership"),
             ],

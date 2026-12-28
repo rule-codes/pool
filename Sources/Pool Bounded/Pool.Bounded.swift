@@ -69,15 +69,6 @@
                 self.policy = .lazy(Creation(create: create, destroy: destroy))
                 self._check = check
             }
-
-            deinit {
-                let grants = _state.withLock { state in state.drain() }
-                guard !grants.isEmpty else { return }
-                let destructor = destructor
-                Task {
-                    for grant in grants { await destructor(grant.take()) }
-                }
-            }
         }
     }
 

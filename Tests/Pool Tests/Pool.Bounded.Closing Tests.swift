@@ -26,20 +26,33 @@
             return true
         }
 
-        @Test(.timeLimit(.minutes(1)))
-        func `a pool dropped with idle resources destroys them`() async throws {
-            let (destroyed, signal) = AsyncStream<Int>.makeStream()
+        private final class Handle: Sendable {
+            private let released: @Sendable () -> Void
+
+            init(released: @escaping @Sendable () -> Void) {
+                self.released = released
+            }
+
+            deinit {
+                released()
+            }
+        }
+
+        @Test
+        func `a pool dropped with idle resources releases them and calls no destroy`() async throws {
+            let released = Atomic<Int>(0)
+            let destroyed = Atomic<Int>(0)
             do {
-                let pool = Pool.Bounded<Int>(capacity: 2, destroy: { signal.yield($0) })
-                try await pool.fill(1)
-                try await pool.fill(2)
+                let pool = Pool.Bounded<Handle>(
+                    capacity: 2,
+                    destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
+                )
+                try await pool.fill(Handle { released.add(1, ordering: .sequentiallyConsistent) })
+                try await pool.fill(Handle { released.add(1, ordering: .sequentiallyConsistent) })
+                #expect(pool.metrics.available == 2)
             }
-            var values: Set<Int> = []
-            for await value in destroyed {
-                values.insert(value)
-                if values.count == 2 { break }
-            }
-            #expect(values == [1, 2])
+            #expect(released.load(ordering: .sequentiallyConsistent) == 2)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 0)
         }
 
         @Test(.timeLimit(.minutes(1)))

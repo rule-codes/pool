@@ -17,7 +17,7 @@
     "place": "Sources/Pool Bounded/Pool.Bounded.Grant.swift take call",
     "digest": "7892a298392cda9d-349306b2b12f1f20",
     "claim": "safe",
-    "reason": "The entry is full: park fills it before State.offer or State.lend makes the slot available, out or disposing, and one owner takes it once: the caller the grant was lent to in lease, dispose for a slot it alone moved to disposing, or deinit for what State.drain gave.",
+    "reason": "The entry is full: park fills it before State.offer or State.lend makes the slot available, out or disposing, and one owner takes it once: the caller the grant was lent to in lease, or dispose for a slot it alone moved to disposing.",
     "writer": 9923
   },
   {

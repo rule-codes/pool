@@ -51,7 +51,7 @@
 
             @usableFromInline
             init(capacity: Cardinal) {
-                self.idle = Stack<Grant>(minimumCapacity: Index<Grant>.Count(_unchecked: capacity))
+                self.idle = Stack<Grant>(minimumCapacity: .init(clamping: Index<Grant>.Count(_unchecked: capacity)))
                 self.waiters = Async.Waiter.Queue.Unbounded()
                 let slots: Fixed<Slot>
                 do throws(Fixed<Slot>.Error) {
@@ -154,7 +154,7 @@
                 settle(grant)
                 return .idle(skipped: nil)
             }
-            var skipped = Pool.Bounded<Resource>.Pending(initialCapacity: 0)
+            var skipped = Pool.Bounded<Resource>.Pending()
             guard let waiter = dequeue(skipped: &skipped) else {
                 settle(grant)
                 return .idle(skipped: skipped)
@@ -216,7 +216,7 @@
         }
 
         mutating func reap() -> Pool.Bounded<Resource>.Pending {
-            var pending = Pool.Bounded<Resource>.Pending(initialCapacity: 0)
+            var pending = Pool.Bounded<Resource>.Pending()
             var flagged = Async.Waiter.Queue.Drain<Flagged>()
             waiters.reap(into: &flagged)
             resolve(&flagged, into: &pending)
@@ -238,7 +238,7 @@
         }
 
         mutating func fail(waitersWith error: Pool.Lifecycle.Error) -> Pool.Bounded<Resource>.Pending {
-            var pending = Pool.Bounded<Resource>.Pending(initialCapacity: 0)
+            var pending = Pool.Bounded<Resource>.Pending()
             while let waiter = dequeue(skipped: &pending) {
                 pending.append(waiter.resumption(with: .failure(error)))
             }

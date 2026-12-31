@@ -8,4 +8,6 @@
             case invalid(Value)
         }
     }
+
+    extension Pool.Bounded.Disposition: Swift.Sendable where Resource: Swift.Sendable, Value: Swift.Sendable {}
 #endif

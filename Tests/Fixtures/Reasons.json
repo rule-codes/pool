@@ -1,63 +1,56 @@
 [
   {
-    "place": "Sources/Pool Bounded/Pool.Bounded.Acquire.swift callAsFunction unseen",
-    "digest": "471340fbe2461ba7-78ddd6a25582f7d5",
-    "claim": "safe",
-    "reason": "Clock.sleep(for:) takes every duration a clock can add to its present time, and it is handed min(remaining, .seconds(86_400)) of a remaining the loop condition holds above zero: more than nothing and at most a day. What it throws is caught.",
-    "writer": 9923
-  },
-  {
     "place": "Sources/Pool Bounded/Pool.Bounded.Grant.swift park call",
-    "digest": "e2f1c577ff7a9e44-349306b2b12f1f20",
+    "digest": "e2f1c577ff7a9e44-a4e4847220e9b050",
     "claim": "safe",
     "reason": "The entry is empty: a grant is made only by State.reserve, for a slot in the state empty, and fulfil, place and give each park once, after reserve or after take emptied the entry, while the slot is creating or out and so is granted to no one else.",
-    "writer": 9923
+    "writer": 11705
   },
   {
     "place": "Sources/Pool Bounded/Pool.Bounded.Grant.swift take call",
-    "digest": "7892a298392cda9d-349306b2b12f1f20",
+    "digest": "7892a298392cda9d-a4e4847220e9b050",
     "claim": "safe",
     "reason": "The entry is full: park fills it before State.offer or State.lend makes the slot available, out or disposing, and one owner takes it once: the caller the grant was lent to in lease, or dispose for a slot it alone moved to disposing.",
-    "writer": 9923
+    "writer": 11705
   },
   {
     "place": "Sources/Pool Bounded/Pool.Bounded.State.swift init precondition",
-    "digest": "8b4764bb0b282936-fa38d25b657e277c",
+    "digest": "fa53a79745d3cb09-03b9852faaa39272",
     "claim": "safe",
     "reason": "The count is the value of a Pool.Capacity, whose initializers refuse every value above limit, Int.max / 256 (value <= Self.limit), and a slot takes less than 256 bytes, so the size of the slots always fits an Int and Fixed.init(count:initializingWith:) has nothing to refuse.",
-    "writer": 9923
+    "writer": 11705
   },
   {
     "place": "Sources/Pool Unbounded/Pool.Unbounded.Keyed.swift unchecked unseen",
-    "digest": "b9db0007fcf40ad7-f6f50f11d9c0f6b9",
+    "digest": "52e6875cf637a5a2-f6f50f11d9c0f6b9",
     "claim": "safe",
     "reason": "Dictionary.index(forKey:) takes every key and gives nothing for one that is absent; the key is the ObjectIdentifier of a type.",
     "writer": 9923
   },
   {
     "place": "Sources/Pool Unbounded/Pool.Unbounded.Keyed.swift unchecked index",
-    "digest": "d9c410c134e2995c-f6f50f11d9c0f6b9",
+    "digest": "8dfcc812c9daa0f5-f6f50f11d9c0f6b9",
     "claim": "safe",
     "reason": "The index comes from keyed.index(forKey: key) in the same expression, inside the one withLock call, so nothing changes the dictionary between the two.",
     "writer": 9923
   },
   {
     "place": "Sources/Pool Unbounded/Pool.Unbounded.Keyed.swift unchecked unseen",
-    "digest": "c1f6a2eba29b9662-f6f50f11d9c0f6b9",
+    "digest": "22c2cf3707df58ca-f6f50f11d9c0f6b9",
     "claim": "safe",
     "reason": "Dictionary.index(forKey:) takes every key and gives nothing for one that is absent, for which the guard returns; the key is the ObjectIdentifier of a type.",
     "writer": 9923
   },
   {
     "place": "Sources/Pool Unbounded/Pool.Unbounded.Keyed.swift unchecked index",
-    "digest": "1c5126045664fab5-f6f50f11d9c0f6b9",
+    "digest": "0a2a0529a227a2b0-f6f50f11d9c0f6b9",
     "claim": "safe",
     "reason": "The index comes from the guard, keyed.index(forKey: key), inside the same withLock call; the branch that adds a key returns, so nothing changes the dictionary before the index is used.",
     "writer": 9923
   },
   {
     "place": "Sources/Pool/Pool.Capacity.swift init precondition",
-    "digest": "ed49b13770d46121-ef9298119eab86c9",
+    "digest": "ed49b13770d46121-96e59f400f14c045",
     "claim": "precondition",
     "reason": "ExpressibleByIntegerLiteral fixes the signature, which can neither fail nor return nothing. A literal must be from 1 to limit; init(_:) throws for any other value. The exit test for a literal of zero, below zero or above the limit holds the boundary.",
     "writer": 9923

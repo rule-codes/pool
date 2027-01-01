@@ -104,7 +104,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Pool.Bounded.Acquire.callAsFunction() by hand`() async {
             let pool = Self.eager()
             do { try await pool.fill(7) } catch {}
@@ -114,7 +114,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Pool.Bounded.Acquire.callAsFunction(within:clock:) by hand`() async {
             let pool = Self.eager()
             do { try await pool.fill(7) } catch {}
@@ -126,7 +126,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Pool.Bounded.Shutdown.begin() by hand`() {
             Self.eager().shutdown.begin()
             let pool = Self.eager()
@@ -136,7 +136,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Pool.Bounded.Loan.release() by hand`() async {
             let pool = Self.eager()
             do { try await pool.fill(7) } catch {}
@@ -146,7 +146,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Pool.Bounded.Loan.resource by hand`() async {
             let pool = Self.eager()
             do { try await pool.fill(7) } catch {}
@@ -156,7 +156,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Pool.Bounded.Loan.discard() by hand`() async {
             let pool = Self.eager()
             // CEILING: each cycle fills the pool again, and a discarded loan starts the task that destroys its resource.

@@ -12,7 +12,7 @@
         within limit: Duration
     ) async -> Pool.Lifecycle.Error? {
         do throws(Pool.Lifecycle.Error) {
-            _ = try await pool.acquire(within: limit, clock: ContinuousClock())
+            _ = try await pool.acquire(within: limit, clock: Endless())
             return nil
         } catch {
             return error

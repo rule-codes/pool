@@ -1,6 +1,7 @@
 #if Concurrency
     import Either
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Pool_Bounded
@@ -54,7 +55,7 @@
 
     #if DEBUG
         extension `Pool.Bounded Tests` {
-            @Test(.timeLimit(.minutes(1)), arguments: [8, 24])
+            @Test(.hang, arguments: [8, 24])
             func `capacity-1 hand-off chain: every waiter resumes exactly once`(width: Int) async throws {
                 let pool = try await makePrefilled(7)
                 let bodies = Counter()
@@ -91,7 +92,7 @@
                 await pool.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `cancellation races resumption without losing the resource`() async throws {
                 let pool = try await makePrefilled(3)
                 let release = Counter()
@@ -143,7 +144,7 @@
                 await pool.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `shutdown drains every pending waiter and completes after the holder releases`()
                 async throws
             {
@@ -214,7 +215,7 @@
                 #expect(metrics.outstanding.current == 0)
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `suspend racing disposal completion claims the empty lazy slot`()
                 async throws(Pool.Lifecycle.Error)
             {

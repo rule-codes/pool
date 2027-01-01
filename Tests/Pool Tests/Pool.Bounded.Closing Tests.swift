@@ -4,6 +4,7 @@
     import Either
     import Pool
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Pool_Bounded
@@ -55,7 +56,7 @@
             #expect(destroyed.load(ordering: .sequentiallyConsistent) == 0)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `an idle resource the check rejects is destroyed and the next one lent`() async throws {
             let probe = Probe()
             let created = Atomic<Int>(0)
@@ -72,7 +73,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+        @Test(.hang, arguments: [true, false])
         func `a pool that closes while it checks a resource to lend destroys it`(isAccepted: Bool) async throws {
             let probe = Probe()
             let pool = probe.eager()
@@ -88,7 +89,7 @@
             #expect(pool.metrics.cancellations == 0)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a cancelled caller learns of the shutdown that destroyed its resource`() async throws {
             let probe = Probe()
             let pool = probe.eager()
@@ -104,7 +105,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a task cancelled beforehand takes nothing`() async throws {
             let pool = Pool.Bounded<Int>(capacity: 1, destroy: { _ in })
             try await pool.fill(5)
@@ -135,7 +136,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a shutdown and a cancellation go before the error of the body`() async throws {
             let pool = Pool.Bounded<Int>(capacity: 2, destroy: { _ in })
             try await pool.fill(1)
@@ -157,7 +158,7 @@
             #expect(pool.metrics.closed == 2)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a batch ends with the error that is not a full pool`() async {
             let pool = Pool.Bounded<Int>(capacity: 1, destroy: { _ in })
             await pool.shutdown()
@@ -166,7 +167,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a shutdown waits for a refused resource that is being destroyed`() async throws {
             let started = Async.Gate()
             let allow = Async.Gate()
@@ -192,7 +193,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a resource offered to a closing pool holds up its shutdown until it is destroyed`() async throws {
             let started = Async.Gate()
             let allow = Async.Gate()
@@ -222,7 +223,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a shutdown waits for a resource that is being created`() async {
             let started = Async.Gate()
             let allow = Async.Gate()
@@ -247,7 +248,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `the task of a begun shutdown stands for each resource still being destroyed`() async throws {
             let allow = Async.Gate()
             let pool = Pool.Bounded<Int>(capacity: 2, destroy: { _ in await allow.wait() })
@@ -263,7 +264,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a creation that ends after the pool closed gives no resource`() async {
             let probe = Probe()
             let failing = probe.lazy(create: { () throws(Pool.Lifecycle.Error) -> Int in
@@ -285,7 +286,7 @@
             probe.end()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a new resource rejected while the pool closes is destroyed`() async {
             let probe = Probe()
             let pool = probe.lazy(create: { 4 })
@@ -308,7 +309,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a caller about to wait sees what changed since it looked`() async throws {
             let pool = Pool.Bounded<Int>(capacity: 1, destroy: { _ in })
             let cancelled = await Task {
@@ -355,7 +356,7 @@
         }
 
         #if DEBUG
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a filled resource goes to the caller that waits`() async throws {
                 let pool = Pool.Bounded<Int>(capacity: 1, destroy: { _ in })
                 let (queued, signal) = AsyncStream<Void>.makeStream()
@@ -419,7 +420,7 @@
                 return (pool, outcome)
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a replacement nobody waits for any more stays in the pool`() async throws {
                 let probe = Probe()
                 let (pool, outcome) = try await replacing(probe) { _, waiter in waiter.cancel() }
@@ -432,7 +433,7 @@
                 await pool.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a replacement that comes after the pool closed is destroyed`() async throws {
                 let probe = Probe()
                 let (pool, outcome) = try await replacing(probe) { pool, _ in pool.shutdown.begin() }

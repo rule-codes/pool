@@ -1,5 +1,6 @@
 #if Concurrency
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     import Pool_Bounded
@@ -9,7 +10,7 @@
     @Suite
     struct `Pool.Bounded.Fill Tests` {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a lazy pool destroys what it is offered and refuses it`() async {
             let destroyed = Atomic<Int>(0)
             let pool = TestPool(
@@ -26,7 +27,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a pool that shut down destroys what it is offered`() async {
             let destroyed = Atomic<Int>(0)
             let pool = TestPool(
@@ -42,7 +43,7 @@
             #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a resource the check rejects is destroyed and leaves the slot free`() async throws {
             let destroyed = Atomic<Int>(0)
             let pool = TestPool(
@@ -62,7 +63,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a shutdown that begins during the check destroys the resource`() async {
             let destroyed = Atomic<Int>(0)
             // SAFETY: a Mutex, not an actor: the check closure that reads the pool is synchronous.

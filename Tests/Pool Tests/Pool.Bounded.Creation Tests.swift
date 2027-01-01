@@ -3,6 +3,7 @@
     import Async_Promise
     import Either
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Pool_Bounded
@@ -24,7 +25,7 @@
     @Suite
     struct `Pool.Bounded.Creation Tests` {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a creation that fails fails the acquisition and frees the slot`() async {
             let attempts = Atomic<Int>(0)
             let pool = TestPool(
@@ -43,7 +44,7 @@
             await pool.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `an idle resource is lent before another is created`() async {
             let pool = TestPool(capacity: 2, create: { 1 }, destroy: { _ in })
 
@@ -56,7 +57,7 @@
         }
 
         #if DEBUG
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a replacement the check rejects fails the queued acquisition`() async throws {
                 let firstBody = Async.Gate()
                 let releaseFirst = Async.Gate()

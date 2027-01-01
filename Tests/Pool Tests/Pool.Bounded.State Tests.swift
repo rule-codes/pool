@@ -3,6 +3,7 @@
     import Async_Promise
     import Async_Waiter
     import Either
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Pool_Bounded
@@ -12,7 +13,7 @@
     @Suite
     struct `Pool.Bounded.State Tests` {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a return passes over a cancelled waiter and tells it so`() async throws {
             let bodyStarted = Async.Gate()
             let releaseBody = Async.Gate()
@@ -77,7 +78,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a filled resource passes a cancelled waiter and goes to the next`() async throws {
             let pool = TestPool(capacity: 1, destroy: { _ in })
             let firstQueued = Async.Gate()

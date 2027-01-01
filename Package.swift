@@ -95,6 +95,7 @@ let package = Package(
             branch: "main"
         ),
         .package(url: "https://github.com/rule-codes/store", branch: "main"),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
     ],
     targets: [
 
@@ -159,6 +160,7 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Either", package: "either", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Ownership", package: "ownership"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ],
             path: "Tests/Pool Tests"
         ),

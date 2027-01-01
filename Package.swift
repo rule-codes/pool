@@ -160,7 +160,7 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Either", package: "either", condition: .when(traits: ["Concurrency"])),
                 .product(name: "Ownership", package: "ownership"),
-                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions", condition: .when(traits: ["Concurrency"])),
             ],
             path: "Tests/Pool Tests"
         ),

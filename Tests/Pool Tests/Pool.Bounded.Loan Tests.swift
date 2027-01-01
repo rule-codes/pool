@@ -108,76 +108,72 @@
             #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
         }
 
-        #if DEBUG
-            @Test(.hang)
-            func `a loan dropped during shutdown is destroyed before shutdown returns`() async throws {
-                let destroyed = Atomic<Int>(0)
-                let pool = TestPool(
-                    capacity: 1,
-                    destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
-                )
-                try await pool.fill(7)
-                let (queued, signal) = AsyncStream<Void>.makeStream()
-                pool.enqueue.withLock { $0 = { signal.yield() } }
+        @Test(.hang)
+        func `a loan dropped during shutdown is destroyed before shutdown returns`() async throws {
+            let destroyed = Atomic<Int>(0)
+            let pool = TestPool(
+                capacity: 1,
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
+            )
+            try await pool.fill(7)
+            let (queued, signal) = AsyncStream<Void>.makeStream()
+            pool.enqueue.withLock { $0 = { signal.yield() } }
 
-                let loan = try await pool.acquire()
-                let waiter = Task {
-                    do throws(Pool.Lifecycle.Error) {
-                        try await pool.acquire().release()
-                        return Pool.Lifecycle.Error?.none
-                    } catch {
-                        return error
-                    }
+            let loan = try await pool.acquire()
+            let waiter = Task {
+                do throws(Pool.Lifecycle.Error) {
+                    try await pool.acquire().release()
+                    return Pool.Lifecycle.Error?.none
+                } catch {
+                    return error
                 }
-                for await _ in queued { break }
-                let shutdown = Task { await pool.shutdown() }
-                #expect(await waiter.value == .shutdown)
-                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 0)
-                loan.release()
-
-                await shutdown.value
-                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
-                #expect(pool.metrics.closed == 1)
             }
-        #endif
+            for await _ in queued { break }
+            let shutdown = Task { await pool.shutdown() }
+            #expect(await waiter.value == .shutdown)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 0)
+            loan.release()
+
+            await shutdown.value
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
+            #expect(pool.metrics.closed == 1)
+        }
     }
 
     extension `Pool.Bounded.Loan Tests`.Integration {
-        #if DEBUG
-            @Test(.hang)
-            func `waiters get a released loan's resource in arrival order`() async throws {
-                let pool = TestPool(capacity: 1, destroy: { _ in })
-                try await pool.fill(0)
-                // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
-                let served = Mutex<[Int]>([])
-                let (queued, signal) = AsyncStream<Void>.makeStream()
-                pool.enqueue.withLock { $0 = { signal.yield() } }
+        @Test(.hang)
+        func `waiters get a released loan's resource in arrival order`() async throws {
+            let pool = TestPool(capacity: 1, destroy: { _ in })
+            try await pool.fill(0)
+            // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
+            let served = Mutex<[Int]>([])
+            let (queued, signal) = AsyncStream<Void>.makeStream()
+            pool.enqueue.withLock { $0 = { signal.yield() } }
 
-                let holder = try await pool.acquire()
-                var waiters: [Task<Void, any Swift.Error>] = []
-                for arrival in 0..<4 {
-                    waiters.append(
-                        Task {
-                            var loan = try await pool.acquire()
-                            served.withLock { $0.append(arrival) }
-                            loan.resource += 1
-                        }
-                    )
-                    for await _ in queued { break }
-                }
-
-                holder.release()
-                for waiter in waiters { try await waiter.value }
-
-                #expect(served.withLock { $0 } == [0, 1, 2, 3])
-                let last = try await pool.acquire()
-                #expect(last.resource == 4)
-                last.release()
-                #expect(pool.metrics.acquisitions == 6)
-                #expect(pool.metrics.releases == 6)
-                await pool.shutdown()
+            let holder = try await pool.acquire()
+            var waiters: [Task<Void, any Swift.Error>] = []
+            for arrival in 0..<4 {
+                waiters.append(
+                    Task {
+                        var loan = try await pool.acquire()
+                        served.withLock { $0.append(arrival) }
+                        loan.resource += 1
+                    }
+                )
+                for await _ in queued { break }
             }
-        #endif
+
+            holder.release()
+            for waiter in waiters { try await waiter.value }
+
+            #expect(served.withLock { $0 } == [0, 1, 2, 3])
+            let last = try await pool.acquire()
+            #expect(last.resource == 4)
+            last.release()
+            #expect(pool.metrics.acquisitions == 6)
+            #expect(pool.metrics.releases == 6)
+            await pool.shutdown()
+        }
 
         @Test(.hang)
         func `a loan moves between tasks`() async throws {

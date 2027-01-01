@@ -56,55 +56,53 @@
             #expect(clock.slept.withLock { $0 }.isEmpty)
         }
 
-        #if DEBUG
-            @Test(.hang, arguments: [Duration.seconds(Int64.max), Duration(attoseconds: .max)])
-            func `a limit longer than a clock can state waits until a resource is free`(limit: Duration) async throws {
-                let pool = Pool.Bounded<Int>(capacity: 1, create: { 7 }, destroy: { _ in })
-                let (queued, signal) = AsyncStream<Void>.makeStream()
-                pool.enqueue.withLock { $0 = { signal.yield() } }
-                let loan = try await pool.acquire()
+        @Test(.hang, arguments: [Duration.seconds(Int64.max), Duration(attoseconds: .max)])
+        func `a limit longer than a clock can state waits until a resource is free`(limit: Duration) async throws {
+            let pool = Pool.Bounded<Int>(capacity: 1, create: { 7 }, destroy: { _ in })
+            let (queued, signal) = AsyncStream<Void>.makeStream()
+            pool.enqueue.withLock { $0 = { signal.yield() } }
+            let loan = try await pool.acquire()
 
-                let second = Task { try await pool.acquire(within: limit, clock: Endless()).resource }
-                for await _ in queued { break }
-                loan.release()
+            let second = Task { try await pool.acquire(within: limit, clock: Endless()).resource }
+            for await _ in queued { break }
+            loan.release()
 
-                #expect(try await second.value == 7)
-                await pool.shutdown()
-            }
+            #expect(try await second.value == 7)
+            await pool.shutdown()
+        }
 
-            @Test(.hang)
-            func `the clock stops once a resource is lent`() async throws {
-                let clock = Endless()
-                let pool = Pool.Bounded<Int>(capacity: 1, create: { 7 }, destroy: { _ in })
-                let (queued, signal) = AsyncStream<Void>.makeStream()
-                pool.enqueue.withLock { $0 = { signal.yield() } }
-                let loan = try await pool.acquire()
+        @Test(.hang)
+        func `the clock stops once a resource is lent`() async throws {
+            let clock = Endless()
+            let pool = Pool.Bounded<Int>(capacity: 1, create: { 7 }, destroy: { _ in })
+            let (queued, signal) = AsyncStream<Void>.makeStream()
+            pool.enqueue.withLock { $0 = { signal.yield() } }
+            let loan = try await pool.acquire()
 
-                let second = Task { try await pool.acquire(within: .seconds(1), clock: clock).resource }
-                for await _ in queued { break }
-                loan.release()
+            let second = Task { try await pool.acquire(within: .seconds(1), clock: clock).resource }
+            for await _ in queued { break }
+            loan.release()
 
-                #expect(try await second.value == 7)
-                for await _ in clock.cancellations.stream { break }
-                await pool.shutdown()
-            }
+            #expect(try await second.value == 7)
+            for await _ in clock.cancellations.stream { break }
+            await pool.shutdown()
+        }
 
-            @Test(.hang)
-            func `a clock that stops sleeping before the limit does not end the wait`() async throws {
-                let clock = Recorder(refuses: true)
-                let pool = Pool.Bounded<Int>(capacity: 1, create: { 7 }, destroy: { _ in })
-                let (queued, signal) = AsyncStream<Void>.makeStream()
-                pool.enqueue.withLock { $0 = { signal.yield() } }
-                let loan = try await pool.acquire()
+        @Test(.hang)
+        func `a clock that stops sleeping before the limit does not end the wait`() async throws {
+            let clock = Recorder(refuses: true)
+            let pool = Pool.Bounded<Int>(capacity: 1, create: { 7 }, destroy: { _ in })
+            let (queued, signal) = AsyncStream<Void>.makeStream()
+            pool.enqueue.withLock { $0 = { signal.yield() } }
+            let loan = try await pool.acquire()
 
-                let second = Task { try await pool.acquire(within: .seconds(1), clock: clock).resource }
-                for await _ in queued { break }
-                for await _ in clock.sleeps.stream { break }
-                loan.release()
+            let second = Task { try await pool.acquire(within: .seconds(1), clock: clock).resource }
+            for await _ in queued { break }
+            for await _ in clock.sleeps.stream { break }
+            loan.release()
 
-                #expect(try await second.value == 7)
-                await pool.shutdown()
-            }
-        #endif
+            #expect(try await second.value == 7)
+            await pool.shutdown()
+        }
     }
 #endif

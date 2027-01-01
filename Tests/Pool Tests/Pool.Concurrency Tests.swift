@@ -53,210 +53,208 @@
         }
     }
 
-    #if DEBUG
-        extension `Pool.Bounded Tests` {
-            @Test(.hang, arguments: [8, 24])
-            func `capacity-1 hand-off chain: every waiter resumes exactly once`(width: Int) async throws {
-                let pool = try await makePrefilled(7)
-                let bodies = Counter()
-                let queued = Counter()
-                pool.enqueue.withLock { $0 = { queued.bump() } }
-                let results = await withTaskGroup(of: Int?.self, returning: [Int?].self) { group in
-                    for _ in 0..<width {
-                        group.addTask {
-                            do throws(Either<Pool.Lifecycle.Error, Never>) {
-                                return try await pool.acquire { resource in
-                                    if bodies.bump() == 1 {
-                                        await queued.wait(reaching: width - 1)
-                                    }
-                                    return .reusable(resource &* 2)
+    extension `Pool.Bounded Tests` {
+        @Test(.hang, arguments: [8, 24])
+        func `capacity-1 hand-off chain: every waiter resumes exactly once`(width: Int) async throws {
+            let pool = try await makePrefilled(7)
+            let bodies = Counter()
+            let queued = Counter()
+            pool.enqueue.withLock { $0 = { queued.bump() } }
+            let results = await withTaskGroup(of: Int?.self, returning: [Int?].self) { group in
+                for _ in 0..<width {
+                    group.addTask {
+                        do throws(Either<Pool.Lifecycle.Error, Never>) {
+                            return try await pool.acquire { resource in
+                                if bodies.bump() == 1 {
+                                    await queued.wait(reaching: width - 1)
                                 }
-                            } catch {
-                                return nil
+                                return .reusable(resource &* 2)
                             }
+                        } catch {
+                            return nil
                         }
                     }
-                    var out: [Int?] = []
-                    for await r in group { out.append(r) }
-                    return out
                 }
-                #expect(results.count == width)
-                #expect(results.allSatisfy { $0 == 14 })
-                #expect(bodies.value == width)
-                let metrics = pool.metrics
-                #expect(metrics.acquisitions == UInt64(width))
-                #expect(metrics.releases == UInt64(width))
-                #expect(metrics.outstanding.current == 0)
-                let after = try await pool.acquire { .reusable($0 &+ 1) }
-                #expect(after == 8)
-                await pool.shutdown()
+                var out: [Int?] = []
+                for await r in group { out.append(r) }
+                return out
             }
+            #expect(results.count == width)
+            #expect(results.allSatisfy { $0 == 14 })
+            #expect(bodies.value == width)
+            let metrics = pool.metrics
+            #expect(metrics.acquisitions == UInt64(width))
+            #expect(metrics.releases == UInt64(width))
+            #expect(metrics.outstanding.current == 0)
+            let after = try await pool.acquire { .reusable($0 &+ 1) }
+            #expect(after == 8)
+            await pool.shutdown()
+        }
 
-            @Test(.hang)
-            func `cancellation races resumption without losing the resource`() async throws {
-                let pool = try await makePrefilled(3)
-                let release = Counter()
-                let occupantRunning = Counter()
-                let occupant = Task {
-                    try await pool.acquire { resource in
+        @Test(.hang)
+        func `cancellation races resumption without losing the resource`() async throws {
+            let pool = try await makePrefilled(3)
+            let release = Counter()
+            let occupantRunning = Counter()
+            let occupant = Task {
+                try await pool.acquire { resource in
+                    occupantRunning.bump()
+                    await release.wait(reaching: 1)
+                    return .reusable(resource)
+                }
+            }
+            await occupantRunning.wait(reaching: 1)
+
+            let completions = Counter()
+            let cancellations = Counter()
+            let queued = Counter()
+            pool.enqueue.withLock { $0 = { queued.bump() } }
+            var waiters: [Task<Void, Never>] = []
+            for _ in 0..<12 {
+                waiters.append(
+                    Task {
+                        do throws(Either<Pool.Lifecycle.Error, Never>) {
+                            _ = try await pool.acquire { resource in .reusable(resource) }
+                            completions.bump()
+                        } catch {
+                            cancellations.bump()
+                        }
+                    }
+                )
+            }
+            await queued.wait(reaching: 12)
+            for (index, waiter) in waiters.enumerated() where index % 2 == 0 {
+                waiter.cancel()
+            }
+            release.bump()
+            for waiter in waiters { await waiter.value }
+            _ = try await occupant.value
+
+            #expect(completions.value + cancellations.value == 12)
+            #expect(completions.value >= 6)
+            let metrics = pool.metrics
+            #expect(metrics.releases == metrics.acquisitions)
+            #expect(metrics.outstanding.current == 0)
+            #expect(metrics.cancellations == UInt64(cancellations.value))
+            #expect(metrics.closed == 0)
+
+            let after = try await pool.acquire { .reusable($0 &* 10) }
+            #expect(after == 30)
+            await pool.shutdown()
+        }
+
+        @Test(.hang)
+        func `shutdown drains every pending waiter and completes after the holder releases`()
+            async throws
+        {
+            let pool = try await makePrefilled(5)
+            let release = Counter()
+            let occupantRunning = Counter()
+            let occupant = Task {
+                do throws(Either<Pool.Lifecycle.Error, Never>) {
+                    let value = try await pool.acquire { resource in
                         occupantRunning.bump()
                         await release.wait(reaching: 1)
                         return .reusable(resource)
                     }
-                }
-                await occupantRunning.wait(reaching: 1)
-
-                let completions = Counter()
-                let cancellations = Counter()
-                let queued = Counter()
-                pool.enqueue.withLock { $0 = { queued.bump() } }
-                var waiters: [Task<Void, Never>] = []
-                for _ in 0..<12 {
-                    waiters.append(
-                        Task {
-                            do throws(Either<Pool.Lifecycle.Error, Never>) {
-                                _ = try await pool.acquire { resource in .reusable(resource) }
-                                completions.bump()
-                            } catch {
-                                cancellations.bump()
-                            }
-                        }
-                    )
-                }
-                await queued.wait(reaching: 12)
-                for (index, waiter) in waiters.enumerated() where index % 2 == 0 {
-                    waiter.cancel()
-                }
-                release.bump()
-                for waiter in waiters { await waiter.value }
-                _ = try await occupant.value
-
-                #expect(completions.value + cancellations.value == 12)
-                #expect(completions.value >= 6)
-                let metrics = pool.metrics
-                #expect(metrics.releases == metrics.acquisitions)
-                #expect(metrics.outstanding.current == 0)
-                #expect(metrics.cancellations == UInt64(cancellations.value))
-                #expect(metrics.closed == 0)
-
-                let after = try await pool.acquire { .reusable($0 &* 10) }
-                #expect(after == 30)
-                await pool.shutdown()
-            }
-
-            @Test(.hang)
-            func `shutdown drains every pending waiter and completes after the holder releases`()
-                async throws
-            {
-                let pool = try await makePrefilled(5)
-                let release = Counter()
-                let occupantRunning = Counter()
-                let occupant = Task {
-                    do throws(Either<Pool.Lifecycle.Error, Never>) {
-                        let value = try await pool.acquire { resource in
-                            occupantRunning.bump()
-                            await release.wait(reaching: 1)
-                            return .reusable(resource)
-                        }
-                        return Result<Int, Pool.Lifecycle.Error>.success(value)
-                    } catch {
-                        switch error {
-                        case .left(let lifecycle):
-                            return .failure(lifecycle)
-                        }
-                    }
-                }
-                await occupantRunning.wait(reaching: 1)
-
-                let drained = Counter()
-                let unexpected = Counter()
-                let queued = Counter()
-                pool.enqueue.withLock { $0 = { queued.bump() } }
-                var waiters: [Task<Void, Never>] = []
-                for _ in 0..<10 {
-                    waiters.append(
-                        Task {
-                            do throws(Either<Pool.Lifecycle.Error, Never>) {
-                                _ = try await pool.acquire { resource in .reusable(resource) }
-                                unexpected.bump()
-                            } catch {
-                                drained.bump()
-                            }
-                        }
-                    )
-                }
-                await queued.wait(reaching: 10)
-
-                let shutdown = Task { await pool.shutdown() }
-                for waiter in waiters { await waiter.value }
-                #expect(drained.value == 10)
-                #expect(unexpected.value == 0)
-
-                release.bump()
-                switch await occupant.value {
-                case .failure(.shutdown):
-                    break
-
-                case .failure(let other):
-                    Issue.record("Expected shutdown, got \(other)")
-
-                case .success:
-                    Issue.record("Expected concurrent shutdown")
-                }
-                await shutdown.value
-
-                do throws(Either<Pool.Lifecycle.Error, Never>) {
-                    _ = try await pool.acquire { resource in .reusable(resource) }
-                    #expect(Bool(false), "acquire after shutdown must throw")
-                } catch {
-                    #expect(Bool(true))
-                }
-                let metrics = pool.metrics
-                #expect(metrics.outstanding.current == 0)
-            }
-
-            @Test(.hang)
-            func `suspend racing disposal completion claims the empty lazy slot`()
-                async throws(Pool.Lifecycle.Error)
-            {
-
-                let created = Counter()
-                let pool = TestPool(
-                    capacity: 1,
-                    create: { () throws(Pool.Lifecycle.Error) -> Int in
-                        created.bump()
-                        return created.value &* 10
-                    },
-                    destroy: { _ in }
-                )
-
-                let first: Int
-                do throws(Either<Pool.Lifecycle.Error, Never>) {
-                    first = try await pool.acquire { resource in .invalid(resource) }
+                    return Result<Int, Pool.Lifecycle.Error>.success(value)
                 } catch {
                     switch error {
                     case .left(let lifecycle):
-                        throw lifecycle
+                        return .failure(lifecycle)
                     }
                 }
-                #expect(first == 10)
-                #expect(created.value == 1)
-
-                let enqueued = Counter()
-                pool.enqueue.withLock { $0 = { enqueued.bump() } }
-
-                let grant = try await pool.suspendForSlot()
-                let value = grant.take()
-                #expect(value == 20)
-                #expect(enqueued.value == 0)
-                #expect(created.value == 2)
-                _ = await pool.release(value, to: grant, as: .reusable)
-
-                let metrics = pool.metrics
-                #expect(metrics.acquisitions == 2)
-                #expect(metrics.outstanding.current == 0)
-                await pool.shutdown()
             }
+            await occupantRunning.wait(reaching: 1)
+
+            let drained = Counter()
+            let unexpected = Counter()
+            let queued = Counter()
+            pool.enqueue.withLock { $0 = { queued.bump() } }
+            var waiters: [Task<Void, Never>] = []
+            for _ in 0..<10 {
+                waiters.append(
+                    Task {
+                        do throws(Either<Pool.Lifecycle.Error, Never>) {
+                            _ = try await pool.acquire { resource in .reusable(resource) }
+                            unexpected.bump()
+                        } catch {
+                            drained.bump()
+                        }
+                    }
+                )
+            }
+            await queued.wait(reaching: 10)
+
+            let shutdown = Task { await pool.shutdown() }
+            for waiter in waiters { await waiter.value }
+            #expect(drained.value == 10)
+            #expect(unexpected.value == 0)
+
+            release.bump()
+            switch await occupant.value {
+            case .failure(.shutdown):
+                break
+
+            case .failure(let other):
+                Issue.record("Expected shutdown, got \(other)")
+
+            case .success:
+                Issue.record("Expected concurrent shutdown")
+            }
+            await shutdown.value
+
+            do throws(Either<Pool.Lifecycle.Error, Never>) {
+                _ = try await pool.acquire { resource in .reusable(resource) }
+                #expect(Bool(false), "acquire after shutdown must throw")
+            } catch {
+                #expect(Bool(true))
+            }
+            let metrics = pool.metrics
+            #expect(metrics.outstanding.current == 0)
         }
-    #endif
+
+        @Test(.hang)
+        func `suspend racing disposal completion claims the empty lazy slot`()
+            async throws(Pool.Lifecycle.Error)
+        {
+
+            let created = Counter()
+            let pool = TestPool(
+                capacity: 1,
+                create: { () throws(Pool.Lifecycle.Error) -> Int in
+                    created.bump()
+                    return created.value &* 10
+                },
+                destroy: { _ in }
+            )
+
+            let first: Int
+            do throws(Either<Pool.Lifecycle.Error, Never>) {
+                first = try await pool.acquire { resource in .invalid(resource) }
+            } catch {
+                switch error {
+                case .left(let lifecycle):
+                    throw lifecycle
+                }
+            }
+            #expect(first == 10)
+            #expect(created.value == 1)
+
+            let enqueued = Counter()
+            pool.enqueue.withLock { $0 = { enqueued.bump() } }
+
+            let grant = try await pool.suspendForSlot()
+            let value = grant.take()
+            #expect(value == 20)
+            #expect(enqueued.value == 0)
+            #expect(created.value == 2)
+            _ = await pool.release(value, to: grant, as: .reusable)
+
+            let metrics = pool.metrics
+            #expect(metrics.acquisitions == 2)
+            #expect(metrics.outstanding.current == 0)
+            await pool.shutdown()
+        }
+    }
 #endif

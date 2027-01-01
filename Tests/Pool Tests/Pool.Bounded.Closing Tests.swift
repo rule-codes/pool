@@ -355,95 +355,93 @@
             #expect(MemoryLayout<Pool.Bounded<Int>.Grant>.stride <= 256)
         }
 
-        #if DEBUG
-            @Test(.hang)
-            func `a filled resource goes to the caller that waits`() async throws {
-                let pool = Pool.Bounded<Int>(capacity: 1, destroy: { _ in })
-                let (queued, signal) = AsyncStream<Void>.makeStream()
-                pool.enqueue.withLock { $0 = { signal.yield() } }
-                let waiter = Task { await pool.borrowed() }
-                for await _ in queued { break }
-                #expect(pool.metrics.waiters == 1)
+        @Test(.hang)
+        func `a filled resource goes to the caller that waits`() async throws {
+            let pool = Pool.Bounded<Int>(capacity: 1, destroy: { _ in })
+            let (queued, signal) = AsyncStream<Void>.makeStream()
+            pool.enqueue.withLock { $0 = { signal.yield() } }
+            let waiter = Task { await pool.borrowed() }
+            for await _ in queued { break }
+            #expect(pool.metrics.waiters == 1)
 
-                try await pool.fill(9)
+            try await pool.fill(9)
 
-                #expect(await waiter.value == .success(9))
-                #expect(pool.metrics.fills == 1)
-                #expect(pool.metrics.acquisitions == 1)
-                #expect(pool.metrics.created == 0)
-                #expect(pool.metrics.outstanding.peak == 1)
-                await pool.shutdown()
-            }
+            #expect(await waiter.value == .success(9))
+            #expect(pool.metrics.fills == 1)
+            #expect(pool.metrics.acquisitions == 1)
+            #expect(pool.metrics.created == 0)
+            #expect(pool.metrics.outstanding.peak == 1)
+            await pool.shutdown()
+        }
 
-            private func replacing(
-                _ probe: Probe,
-                then resume: @escaping @Sendable (Pool.Bounded<Int>, Task<Result<Int, Pool.Lifecycle.Error>, Never>) async -> Void
-            ) async throws -> (Pool.Bounded<Int>, Result<Int, Pool.Lifecycle.Error>) {
-                let created = Atomic<Int>(0)
-                let started = Async.Gate()
-                let allow = Async.Gate()
-                let pool = probe.lazy(create: {
-                    let number = created.add(1, ordering: .relaxed).newValue
-                    if number == 2 {
-                        _ = started.open()
-                        await allow.wait()
+        private func replacing(
+            _ probe: Probe,
+            then resume: @escaping @Sendable (Pool.Bounded<Int>, Task<Result<Int, Pool.Lifecycle.Error>, Never>) async -> Void
+        ) async throws -> (Pool.Bounded<Int>, Result<Int, Pool.Lifecycle.Error>) {
+            let created = Atomic<Int>(0)
+            let started = Async.Gate()
+            let allow = Async.Gate()
+            let pool = probe.lazy(create: {
+                let number = created.add(1, ordering: .relaxed).newValue
+                if number == 2 {
+                    _ = started.open()
+                    await allow.wait()
+                }
+                return number
+            })
+            let (queued, signal) = AsyncStream<Void>.makeStream()
+            pool.enqueue.withLock { $0 = { signal.yield() } }
+            let held = Async.Gate()
+            let discard = Async.Gate()
+            let holder = Task {
+                do throws(Either<Pool.Lifecycle.Error, Never>) {
+                    let _: Int = try await pool.acquire { value in
+                        _ = held.open()
+                        await discard.wait()
+                        return .invalid(value)
                     }
-                    return number
-                })
-                let (queued, signal) = AsyncStream<Void>.makeStream()
-                pool.enqueue.withLock { $0 = { signal.yield() } }
-                let held = Async.Gate()
-                let discard = Async.Gate()
-                let holder = Task {
-                    do throws(Either<Pool.Lifecycle.Error, Never>) {
-                        let _: Int = try await pool.acquire { value in
-                            _ = held.open()
-                            await discard.wait()
-                            return .invalid(value)
-                        }
-                        return Pool.Lifecycle.Error?.none
-                    } catch {
-                        switch error {
-                        case .left(let lifecycle): return lifecycle
-                        }
+                    return Pool.Lifecycle.Error?.none
+                } catch {
+                    switch error {
+                    case .left(let lifecycle): return lifecycle
                     }
                 }
-                await held.wait()
-                let waiter = Task { await pool.borrowed() }
-                for await _ in queued { break }
-                _ = discard.open()
-                await started.wait()
-                await resume(pool, waiter)
-                let outcome = await waiter.value
-                _ = allow.open()
-                #expect(await holder.value == (pool._state.withLock { $0.lifecycle.isOpen } ? nil : .shutdown))
-                return (pool, outcome)
             }
+            await held.wait()
+            let waiter = Task { await pool.borrowed() }
+            for await _ in queued { break }
+            _ = discard.open()
+            await started.wait()
+            await resume(pool, waiter)
+            let outcome = await waiter.value
+            _ = allow.open()
+            #expect(await holder.value == (pool._state.withLock { $0.lifecycle.isOpen } ? nil : .shutdown))
+            return (pool, outcome)
+        }
 
-            @Test(.hang)
-            func `a replacement nobody waits for any more stays in the pool`() async throws {
-                let probe = Probe()
-                let (pool, outcome) = try await replacing(probe) { _, waiter in waiter.cancel() }
-                defer { probe.end() }
-                #expect(outcome == .failure(.cancelled))
-                #expect(pool.metrics.available == 1)
-                #expect(pool.metrics.created == 2)
-                #expect(await pool.borrowed() == .success(2))
-                #expect(probe.destroyed == [1])
-                await pool.shutdown()
-            }
+        @Test(.hang)
+        func `a replacement nobody waits for any more stays in the pool`() async throws {
+            let probe = Probe()
+            let (pool, outcome) = try await replacing(probe) { _, waiter in waiter.cancel() }
+            defer { probe.end() }
+            #expect(outcome == .failure(.cancelled))
+            #expect(pool.metrics.available == 1)
+            #expect(pool.metrics.created == 2)
+            #expect(await pool.borrowed() == .success(2))
+            #expect(probe.destroyed == [1])
+            await pool.shutdown()
+        }
 
-            @Test(.hang)
-            func `a replacement that comes after the pool closed is destroyed`() async throws {
-                let probe = Probe()
-                let (pool, outcome) = try await replacing(probe) { pool, _ in pool.shutdown.begin() }
-                defer { probe.end() }
-                #expect(outcome == .failure(.shutdown))
-                await pool.shutdown()
-                #expect(probe.destroyed == [1, 2])
-                #expect(pool.metrics.created == 1)
-                #expect(pool.metrics.closed == 2)
-            }
-        #endif
+        @Test(.hang)
+        func `a replacement that comes after the pool closed is destroyed`() async throws {
+            let probe = Probe()
+            let (pool, outcome) = try await replacing(probe) { pool, _ in pool.shutdown.begin() }
+            defer { probe.end() }
+            #expect(outcome == .failure(.shutdown))
+            await pool.shutdown()
+            #expect(probe.destroyed == [1, 2])
+            #expect(pool.metrics.created == 1)
+            #expect(pool.metrics.closed == 2)
+        }
     }
 #endif

@@ -38,11 +38,8 @@
             @usableFromInline
             let _check: (@Sendable (inout Resource) -> Bool)?
 
-            #if DEBUG
-
-                // SAFETY: a test installs this hook from its own task while the pool calls it from any thread; a closure does not fit an atomic, and the hook exists only in a debug build.
-                let enqueue = Lock<(@Sendable () -> Void)?>(nil)
-            #endif
+            // SAFETY: a test installs this hook from its own task while the pool calls it from any thread; a closure does not fit an atomic.
+            let enqueue = Lock<(@Sendable () -> Void)?>(nil)
 
             public init(
                 capacity: Pool.Capacity,
@@ -286,10 +283,8 @@
                                 }
                             }
                         }
-                        #if DEBUG
-                            let enqueue = self.enqueue.withLock { $0 }
-                            enqueue?()
-                        #endif
+                        let enqueue = self.enqueue.withLock { $0 }
+                        enqueue?()
                     }
                 }
             } onCancel: {

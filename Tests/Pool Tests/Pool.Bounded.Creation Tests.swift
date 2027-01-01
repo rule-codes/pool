@@ -56,41 +56,39 @@
             await pool.shutdown()
         }
 
-        #if DEBUG
-            @Test(.hang)
-            func `a replacement the check rejects fails the queued acquisition`() async throws {
-                let firstBody = Async.Gate()
-                let releaseFirst = Async.Gate()
-                let waiterEnqueued = Async.Gate()
-                let created = Atomic<Int>(0)
-                let destroyed = Atomic<Int>(0)
-                let pool = TestPool(
-                    capacity: 1,
-                    check: { $0 < 2 },
-                    create: { created.add(1, ordering: .sequentiallyConsistent).newValue },
-                    destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
-                )
+        @Test(.hang)
+        func `a replacement the check rejects fails the queued acquisition`() async throws {
+            let firstBody = Async.Gate()
+            let releaseFirst = Async.Gate()
+            let waiterEnqueued = Async.Gate()
+            let created = Atomic<Int>(0)
+            let destroyed = Atomic<Int>(0)
+            let pool = TestPool(
+                capacity: 1,
+                check: { $0 < 2 },
+                create: { created.add(1, ordering: .sequentiallyConsistent).newValue },
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
+            )
 
-                let first = Task {
-                    try await pool.acquire { resource in
-                        _ = firstBody.open()
-                        await releaseFirst.wait()
-                        return TestPool.Disposition.invalid(resource)
-                    }
+            let first = Task {
+                try await pool.acquire { resource in
+                    _ = firstBody.open()
+                    await releaseFirst.wait()
+                    return TestPool.Disposition.invalid(resource)
                 }
-                await firstBody.wait()
-
-                pool.enqueue.withLock { $0 = { waiterEnqueued.open() } }
-                let second = Task { await failure(acquiringFrom: pool) }
-                await waiterEnqueued.wait()
-                _ = releaseFirst.open()
-
-                let firstValue = try await first.value
-                #expect(firstValue == 1)
-                #expect(await second.value == .creationFailed)
-                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 2)
-                await pool.shutdown()
             }
-        #endif
+            await firstBody.wait()
+
+            pool.enqueue.withLock { $0 = { waiterEnqueued.open() } }
+            let second = Task { await failure(acquiringFrom: pool) }
+            await waiterEnqueued.wait()
+            _ = releaseFirst.open()
+
+            let firstValue = try await first.value
+            #expect(firstValue == 1)
+            #expect(await second.value == .creationFailed)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 2)
+            await pool.shutdown()
+        }
     }
 #endif

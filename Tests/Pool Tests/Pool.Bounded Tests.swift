@@ -9,7 +9,7 @@
     @testable import Pool_Bounded
     @_spi(Internal) @testable import Pool
 
-    @Suite(.serialized)
+    @Suite
     struct `Pool.Bounded Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
@@ -326,139 +326,137 @@
         }
     }
 
-    #if DEBUG
-        extension `Pool.Bounded Tests`.Integration {
-            @Test(.hang)
-            func `failed return validation replaces before waiter delivery`() async throws {
-                let firstBody = Async.Gate()
-                let releaseFirst = Async.Gate()
-                let waiterEnqueued = Async.Gate()
-                let created = Atomic<Int>(0)
-                let destroyed = Atomic<Int>(0)
-                let pool = TestPool(
-                    capacity: 1,
-                    check: { $0 < 10 },
-                    create: {
-                        created.add(1, ordering: .sequentiallyConsistent).newValue
-                    },
-                    destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
-                )
+    extension `Pool.Bounded Tests`.Integration {
+        @Test(.hang)
+        func `failed return validation replaces before waiter delivery`() async throws {
+            let firstBody = Async.Gate()
+            let releaseFirst = Async.Gate()
+            let waiterEnqueued = Async.Gate()
+            let created = Atomic<Int>(0)
+            let destroyed = Atomic<Int>(0)
+            let pool = TestPool(
+                capacity: 1,
+                check: { $0 < 10 },
+                create: {
+                    created.add(1, ordering: .sequentiallyConsistent).newValue
+                },
+                destroy: { _ in destroyed.add(1, ordering: .sequentiallyConsistent) }
+            )
 
-                let first = Task {
-                    try await pool.acquire { resource in
-                        _ = firstBody.open()
-                        await releaseFirst.wait()
-                        resource = 10
-                        return .reusable(resource)
-                    }
+            let first = Task {
+                try await pool.acquire { resource in
+                    _ = firstBody.open()
+                    await releaseFirst.wait()
+                    resource = 10
+                    return .reusable(resource)
                 }
-                await firstBody.wait()
-
-                pool.enqueue.withLock { $0 = { waiterEnqueued.open() } }
-                let second = Task {
-                    try await pool.acquire { resource in .reusable(resource) }
-                }
-                await waiterEnqueued.wait()
-                _ = releaseFirst.open()
-
-                let firstValue = try await first.value
-                let secondValue = try await second.value
-                #expect(firstValue == 10)
-                #expect(secondValue == 2)
-                #expect(created.load(ordering: .sequentiallyConsistent) == 2)
-                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
-
-                await pool.shutdown()
             }
+            await firstBody.wait()
 
-            @Test(.hang)
-            func `replacement creation failure fails queued acquisition`() async throws {
-                let firstBody = Async.Gate()
-                let releaseFirst = Async.Gate()
-                let waiterEnqueued = Async.Gate()
-                let created = Atomic<Int>(0)
-                let pool = TestPool(
-                    capacity: 1,
-                    create: { () throws(Pool.Lifecycle.Error) -> Int in
-                        let value = created.add(1, ordering: .sequentiallyConsistent).newValue
-                        guard value == 1 else { throw .creationFailed }
-                        return value
-                    },
-                    destroy: { _ in }
-                )
-
-                let first = Task {
-                    try await pool.acquire { resource in
-                        _ = firstBody.open()
-                        await releaseFirst.wait()
-                        return TestPool.Disposition.invalid(resource)
-                    }
-                }
-                await firstBody.wait()
-
-                pool.enqueue.withLock { $0 = { waiterEnqueued.open() } }
-                let second = Task {
-                    do throws(Either<Pool.Lifecycle.Error, Never>) {
-                        let _: Int = try await pool.acquire {
-                            TestPool.Disposition.reusable($0)
-                        }
-                        return Pool.Lifecycle.Error?.none
-                    } catch {
-                        switch error {
-                        case .left(let lifecycle):
-                            return lifecycle
-                        }
-                    }
-                }
-                await waiterEnqueued.wait()
-                _ = releaseFirst.open()
-
-                let firstValue = try await first.value
-                let secondError = await second.value
-                #expect(firstValue == 1)
-                #expect(secondError == .creationFailed)
-                await pool.shutdown()
+            pool.enqueue.withLock { $0 = { waiterEnqueued.open() } }
+            let second = Task {
+                try await pool.acquire { resource in .reusable(resource) }
             }
+            await waiterEnqueued.wait()
+            _ = releaseFirst.open()
 
-            @Test(.hang)
-            func `shutdown is an idempotent join that awaits every disposal`() async throws {
-                let started = Async.Gate()
-                let allow = Async.Gate()
-                let firstCompleted = Async.Gate()
-                let secondCompleted = Async.Gate()
-                let destroyed = Atomic<Int>(0)
-                let pool = TestPool(
-                    capacity: 2,
-                    destroy: { _ in
-                        destroyed.add(1, ordering: .sequentiallyConsistent)
-                        _ = started.open()
-                        await allow.wait()
-                    }
-                )
-                try await pool.fill(1)
-                try await pool.fill(2)
+            let firstValue = try await first.value
+            let secondValue = try await second.value
+            #expect(firstValue == 10)
+            #expect(secondValue == 2)
+            #expect(created.load(ordering: .sequentiallyConsistent) == 2)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 1)
 
-                let first = Task {
-                    await pool.shutdown()
-                    _ = firstCompleted.open()
-                }
-                await started.wait()
-                let second = Task {
-                    await pool.shutdown()
-                    _ = secondCompleted.open()
-                }
-
-                #expect(!firstCompleted.isOpen)
-                #expect(!secondCompleted.isOpen)
-                _ = allow.open()
-                await first.value
-                await second.value
-
-                #expect(firstCompleted.isOpen)
-                #expect(secondCompleted.isOpen)
-                #expect(destroyed.load(ordering: .sequentiallyConsistent) == 2)
-                #expect(pool._state.withLock { $0.lifecycle } == .closed)
-            }
+            await pool.shutdown()
         }
-    #endif
+
+        @Test(.hang)
+        func `replacement creation failure fails queued acquisition`() async throws {
+            let firstBody = Async.Gate()
+            let releaseFirst = Async.Gate()
+            let waiterEnqueued = Async.Gate()
+            let created = Atomic<Int>(0)
+            let pool = TestPool(
+                capacity: 1,
+                create: { () throws(Pool.Lifecycle.Error) -> Int in
+                    let value = created.add(1, ordering: .sequentiallyConsistent).newValue
+                    guard value == 1 else { throw .creationFailed }
+                    return value
+                },
+                destroy: { _ in }
+            )
+
+            let first = Task {
+                try await pool.acquire { resource in
+                    _ = firstBody.open()
+                    await releaseFirst.wait()
+                    return TestPool.Disposition.invalid(resource)
+                }
+            }
+            await firstBody.wait()
+
+            pool.enqueue.withLock { $0 = { waiterEnqueued.open() } }
+            let second = Task {
+                do throws(Either<Pool.Lifecycle.Error, Never>) {
+                    let _: Int = try await pool.acquire {
+                        TestPool.Disposition.reusable($0)
+                    }
+                    return Pool.Lifecycle.Error?.none
+                } catch {
+                    switch error {
+                    case .left(let lifecycle):
+                        return lifecycle
+                    }
+                }
+            }
+            await waiterEnqueued.wait()
+            _ = releaseFirst.open()
+
+            let firstValue = try await first.value
+            let secondError = await second.value
+            #expect(firstValue == 1)
+            #expect(secondError == .creationFailed)
+            await pool.shutdown()
+        }
+
+        @Test(.hang)
+        func `shutdown is an idempotent join that awaits every disposal`() async throws {
+            let started = Async.Gate()
+            let allow = Async.Gate()
+            let firstCompleted = Async.Gate()
+            let secondCompleted = Async.Gate()
+            let destroyed = Atomic<Int>(0)
+            let pool = TestPool(
+                capacity: 2,
+                destroy: { _ in
+                    destroyed.add(1, ordering: .sequentiallyConsistent)
+                    _ = started.open()
+                    await allow.wait()
+                }
+            )
+            try await pool.fill(1)
+            try await pool.fill(2)
+
+            let first = Task {
+                await pool.shutdown()
+                _ = firstCompleted.open()
+            }
+            await started.wait()
+            let second = Task {
+                await pool.shutdown()
+                _ = secondCompleted.open()
+            }
+
+            #expect(!firstCompleted.isOpen)
+            #expect(!secondCompleted.isOpen)
+            _ = allow.open()
+            await first.value
+            await second.value
+
+            #expect(firstCompleted.isOpen)
+            #expect(secondCompleted.isOpen)
+            #expect(destroyed.load(ordering: .sequentiallyConsistent) == 2)
+            #expect(pool._state.withLock { $0.lifecycle } == .closed)
+        }
+    }
 #endif
